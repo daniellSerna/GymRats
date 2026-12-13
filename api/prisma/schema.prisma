@@ -1,0 +1,98 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String     @id @default(cuid())
+  email         String     @unique
+  workouts      Workout[]
+  routines      Routine[]
+  customExercises Exercise[] @relation("ExerciseOwner")
+  updatedAt     DateTime   @default(now()) @updatedAt
+}
+
+model Exercise {
+  id          String             @id @default(cuid())
+  name        String
+  muscleGroup String
+  isCustom    Boolean            @default(false)
+  ownerId     String?
+  owner       User?              @relation("ExerciseOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  routineUses RoutineExercise[]
+  workoutUses WorkoutExercise[]
+  updatedAt   DateTime           @default(now()) @updatedAt
+
+  @@index([ownerId])
+}
+
+model Routine {
+  id        String            @id @default(cuid())
+  name      String
+  userId    String
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exercises RoutineExercise[]
+  updatedAt DateTime          @default(now()) @updatedAt
+
+  @@index([userId])
+}
+
+model RoutineExercise {
+  id         String   @id @default(cuid())
+  routineId  String
+  routine    Routine  @relation(fields: [routineId], references: [id], onDelete: Cascade)
+  exerciseId String
+  exercise   Exercise @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
+  order      Int
+  targetSets Int?
+  restSecs   Int?
+  updatedAt  DateTime @default(now()) @updatedAt
+
+  @@index([routineId, order])
+  @@index([exerciseId])
+}
+
+model Workout {
+  id        String            @id @default(cuid())
+  userId    String
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  startedAt DateTime
+  endedAt   DateTime?
+  entries   WorkoutExercise[]
+  updatedAt DateTime          @default(now()) @updatedAt
+
+  @@index([userId, startedAt])
+}
+
+model WorkoutExercise {
+  id         String     @id @default(cuid())
+  workoutId  String
+  workout    Workout    @relation(fields: [workoutId], references: [id], onDelete: Cascade)
+  exerciseId String
+  exercise   Exercise   @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
+  order      Int
+  sets       SetEntry[]
+  updatedAt  DateTime   @default(now()) @updatedAt
+
+  @@index([workoutId, order])
+  @@index([exerciseId])
+}
+
+model SetEntry {
+  id                String          @id @default(cuid())
+  workoutExerciseId String
+  workoutExercise   WorkoutExercise @relation(fields: [workoutExerciseId], references: [id], onDelete: Cascade)
+  setNumber         Int
+  reps              Int
+  weightKg          Float
+  restSecs          Int?
+  completedAt       DateTime
+  updatedAt         DateTime        @default(now()) @updatedAt
+
+  @@unique([workoutExerciseId, setNumber])
+  @@index([workoutExerciseId, completedAt])
+}

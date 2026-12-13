@@ -1,0 +1,59 @@
+# Handoff DB
+
+## Entregado
+
+- Modelo PostgreSQL Prisma con las siete entidades del contrato y migración inicial.
+- Esquema SQLite local, catálogo base de ejercicios, inicialización Expo SQLite y repositorios de ejercicios, rutinas, sesiones y series.
+- Contrato de datos y de sincronización futura en `docs/data-contract.md`.
+
+## Pendiente para otros roles
+
+- **Back:** crear el usuario autenticado y endpoints DTO para estas entidades; aceptar UUID cliente; definir política de conflicto/tombstones y validar el propietario en cada operación. Configurar `DATABASE_URL` por entorno (no hay `.env.example` dentro de la zona DB).
+- **Diseño:** suministrar o seleccionar `userId` después de la autenticación para crear rutinas y sesiones; consumir los repositorios mediante la base SQLite inicializada.
+- **Testing:** añadir pruebas de repositorios y restricciones/flujo de serie cuando exista la infraestructura del proyecto.
+
+## Nota de integración
+
+El workspace no contiene `package.json` ni configuración del proyecto. No se instalaron dependencias ni se ejecutaron builds/comandos de proyecto. `mobile/db/database.ts` contiene la inicialización de Expo SQLite y su DDL refleja `mobile/db/schema.sql`; al evolucionar el esquema hay que mantener ambos alineados. No se creó `.env.example` porque estaría fuera de la zona DB.
+
+## Revisión de Testing
+
+- **Restricciones distintas entre motores:** `mobile/db/schema.sql` valida `SetEntry.setNumber > 0`, `reps > 0`, `weightKg >= 0` y descansos no negativos; `api/prisma/schema.prisma` no declara restricciones equivalentes. Prisma/DB PostgreSQL pueden aceptar valores que SQLite rechaza. Antes de habilitar API/sincronización, acordar validación común (incluyendo `RoutineExercise.targetSets` y `restSecs`) y probarla en ambos motores.
+- **Formato de ID inconsistente con el contrato:** `mobile/db/repositories/ids.ts` genera UUID v4 y `docs/data-contract.md` describe UUID de cliente, mientras que los siete modelos Prisma usan `@default(cuid())`. Los IDs enviados por el cliente pueden persistirse porque los campos son `String`, pero altas creadas sin ID por Prisma reciben CUID. Confirmar si CUID también es válido para entidades remotas o cambiar la estrategia antes de fijar el contrato de API.
+- **Sin incidencia estática en nombres de columnas:** los nombres de columnas/referencias revisados coinciden entre Prisma, SQL local y repositorios; todos los registros incluyen `updatedAt` y las operaciones de actualización existentes lo escriben. Las FKs y políticas de borrado (cascada/restricción) locales corresponden a Prisma. `database.ts` importa `openDatabaseAsync` y el tipo `SQLiteDatabase` desde `expo-sqlite`, pero sin manifiesto/dependencias no fue posible confirmar resolución ni compatibilidad con la versión instalada.
+- **Limitación de validación:** no hay `package.json`, configuración de test ni tests en el workspace. Testing documentó los casos en `docs/test-plan.md`; no ejecutó builds, instaló dependencias ni añadió pruebas que no puedan correrse. Diseño sí implementó el temporizador en componentes/pantalla; queda pendiente la validación en runtime y el contrato para conservar su estado al reanudar.
+
+## Entrega de Diseño móvil
+
+- Se añadieron rutas Expo Router para rutinas, creación de rutina, sesión activa e historial, además de componentes compartidos de tema, acceso a SQLite y temporizador.
+- El perfil local provisional se inserta en SQLite con ID fijo `00000000-0000-4000-8000-000000000099` y correo `local@gymrats.local`; no representa autenticación. Back/Producto debe decidir cómo migrar o asociar esos datos cuando exista identidad real.
+- Al confirmar una serie, el tiempo transcurrido desde la confirmación anterior se guarda en `SetEntry.restSecs`; en la primera serie queda `null` porque no hay descanso anterior que medir. La confirmación registra `completedAt` al guardar la serie y después inicia el descanso siguiente. Omitir el descanso lo detiene sin alterar el tiempo real transcurrido.
+- Los ajustes objetivo de series/descanso de rutina no tienen una relación persistida con `Workout`; durante la apertura inicial se leen por `routineId` de navegación y, al reanudar sin ese parámetro, se usan 3 series y 90 segundos. DB debe proponer cómo persistir esos ajustes en una sesión.
+- Como faltan `package.json` y configuración Expo, no se instalaron dependencias ni se verificó la configuración requerida por Expo Router (`expo-router` y su integración de entrada/plugin). Testing debe realizar la validación del flujo según su plan; Diseño no ejecutó tests.
+
+## Entrega de Back: esqueleto API
+
+- **Implementado en `api/src/`:** bootstrap NestJS con validación global estricta, módulos/controladores/servicios de ejercicios, rutinas, workouts y series; DTOs class-validator y tipos de dominio alineados con Prisma/contrato. Las rutas implementadas son `GET/POST /exercises`, `GET/POST /routines`, `GET/POST /routines/:id/exercises`, `GET/POST /workouts`, `GET/POST /workouts/:id/exercises` y `GET/POST /sets`.
+- **Persistencia:** servicios in-memory volátiles para este esqueleto. Se aceptan IDs UUID v4 del cliente; `updatedAt` se conserva si se envía y, si falta, se asigna al crear. La creación de series requiere `reps`, `weightKg`, `setNumber` y `completedAt`; `restSecs` admite valor no negativo, `null` u omisión. Los campos numéricos validan los límites del almacenamiento local.
+- **Alcance pendiente:** no se implementaron autenticación/autorización, filtrado seguro por identidad, sincronización/tombstones, CRUD de actualización/borrado ni Prisma Client. Los filtros `userId`/`ownerId` son parámetros de consulta, no controles de acceso; no exponer datos a clientes hasta añadir autenticación y scoping del lado servidor.
+- **Integración pendiente:** el workspace no tiene `package.json`, `tsconfig.json`, configuración Nest ni dependencias instaladas; no se instalaron paquetes ni se ejecutaron builds/comandos. Para integrar, añadir `@nestjs/common`, `@nestjs/core`, `class-validator`, `class-transformer`, el adaptador HTTP y tipos/runtime Node requeridos por el proyecto, y configurar el compilador con `strict: true`. No se creó configuración ni se añadió `.env.example`.
+
+## Revisión estática de Testing (2026-12-13)
+
+No se ejecutaron builds, comandos ni pruebas de runtime: no existe `package.json`, configuración de compilación o runner en el workspace. No se midió el objetivo de registrar una serie en menos de cinco segundos. Los casos de regresión e integración están en `docs/test-plan.md`.
+
+### Fallos observados / riesgos reproducibles
+
+- **Reanudación pierde los ajustes de rutina:** el inicio desde Rutinas pasa `routineId`, pero los botones de reanudar en Rutinas e Historial solo pasan `workoutId`. `session/[workoutId].tsx` usa `3` series y `90` segundos si falta `routineId`; por tanto, una rutina con valores personalizados vuelve a esos valores al reanudar. Probar inicio → salir/volver a Rutinas o Historial → reanudar y comparar los ajustes.
+- **El tiempo de descanso no sobrevive al cierre de la app:** `useRestTimer` guarda `startedAt` únicamente en un `useRef`. Si se cierra/reinicia la app durante el descanso, la sesión local sigue activa, pero el temporizador vuelve a su estado inicial; confirmar luego guarda `restSecs: null` aunque hubo descanso. El contador visual tampoco puede recuperar el intervalo anterior.
+- **Guardados multi-inserción no son atómicos:** `saveRoutine` crea la rutina y luego inserta cada ejercicio en escrituras separadas; `startRoutine` crea el workout y añade sus ejercicios en un bucle. Si una inserción intermedia falla, el padre y parte de sus hijos quedan persistidos aunque la UI informa error. Reintentar puede generar rutinas/sesiones duplicadas o dejar una sesión parcial activa. Se requiere transacción/compensación o un flujo de recuperación y prueba con fallo inducido.
+- **Paridad de validación incompleta:** SQLite permite `RoutineExercise.targetSets = 0` (no hay `CHECK`); el DTO Back rechaza ese valor. Por otro lado, SQLite sí rechaza rangos inválidos de `SetEntry` y `restSecs`, mientras el esquema Prisma no declara esas restricciones. Las validaciones DTO cubren parte de los casos al pasar por HTTP, pero no garantizan la misma integridad para escrituras directas a PostgreSQL/Prisma.
+- **Integración Back–Diseño y SQLite–API bloqueada:** Diseño solo usa repositorios SQLite; no hay cliente HTTP en `mobile/`. Back mantiene estado en mapas en memoria y no usa Prisma, y faltan endpoints de edición/borrado que sí existen en algunos repositorios locales. Por ello no se puede validar lectura/escritura compartida, persistencia tras reiniciar API, ni equivalencia de errores/FKs entre las capas. No habilitar sincronización con los servicios actuales.
+- **Contrato UUID:** las entidades locales generan UUID v4 y los DTO requieren UUID v4, pero Prisma tiene `@default(cuid())`. Los IDs enviados por cliente cumplen el DTO; una entidad creada por Prisma sin ID podría producir un valor que el API rechace después. Acordar un único generador/formato antes de integración.
+
+### Alcance de repositorios revisado
+
+- Estáticamente, las operaciones disponibles cubren altas/listados y las ediciones/borrados descritos en el contrato de datos; parámetros SQL son enlazados, los repositorios escriben `updatedAt` en las actualizaciones existentes y el DDL SQLite habilita FKs en la inicialización. No se pudo comprobar el comportamiento de Expo SQLite en runtime.
+- Los IDs locales tienen forma UUID v4 por construcción del generador, pero no se midieron colisiones ni se probó la persistencia. El esquema/migración Prisma y SQLite comparten entidades, columnas, claves y acciones de FK; persisten las diferencias de checks y formato de ID indicadas arriba.
+- El temporizador inicia tras completar con éxito la escritura de una serie; la primera serie guarda `restSecs: null`, y series posteriores consultan el tiempo transcurrido. La revisión de código no demuestra latencia inferior a cinco segundos ni comportamiento real de navegación/background.
+- No se modificó código de producción ni esquema. Archivos de Testing tocados: `docs/test-plan.md` y `docs/handoff.md`.
