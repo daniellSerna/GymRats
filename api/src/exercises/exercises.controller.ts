@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Post, Query } from '@nestjs/common';
-import { Exercise } from '../common/domain.types';
+import type { Exercise } from '../common/domain.types';
 import { CreateExerciseDto } from './dto/create-exercise.dto';
 import { ListExercisesQueryDto } from './dto/list-exercises-query.dto';
 import { ExercisesService } from './exercises.service';

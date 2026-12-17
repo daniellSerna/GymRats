@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
-import { Routine, RoutineExercise } from '../common/domain.types';
+import type { Routine, RoutineExercise } from '../common/domain.types';
 import { CreateRoutineExerciseDto } from './dto/create-routine-exercise.dto';
 import { CreateRoutineDto } from './dto/create-routine.dto';
 import { ListRoutinesQueryDto } from './dto/list-routines-query.dto';

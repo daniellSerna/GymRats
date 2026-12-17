@@ -93,11 +93,11 @@ export function PageTitle({
   );
 }
 
-export function BottomNavigation({ active }: { active: 'routines' | 'history' }) {
+export function BottomNavigation({ active }: { active: 'routines' | 'training' }) {
   const router = useRouter();
-  const items: { label: string; route: '/' | '/history'; key: 'routines' | 'history' }[] = [
+  const items: { label: string; route: '/' | '/history'; key: 'routines' | 'training' }[] = [
     { label: 'Rutinas', route: '/', key: 'routines' },
-    { label: 'Historial', route: '/history', key: 'history' },
+    { label: 'Entrenamiento', route: '/history', key: 'training' },
   ];
 
   return (
@@ -157,8 +157,8 @@ const styles = StyleSheet.create({
   content: {
     flexGrow: 1,
     paddingHorizontal: theme.spacing.page,
-    paddingTop: 16,
-    paddingBottom: 28,
+    paddingTop: theme.spacing.md,
+    paddingBottom: theme.spacing.lg,
   },
   fill: {
     flex: 1,
@@ -167,23 +167,25 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.surface,
     borderColor: theme.colors.border,
     borderRadius: theme.radius.medium,
-    borderWidth: 1,
-    padding: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: theme.spacing.md,
   },
   button: {
     alignItems: 'center',
     backgroundColor: theme.colors.accent,
-    borderRadius: theme.radius.pill,
+    borderRadius: theme.radius.button,
     justifyContent: 'center',
-    minHeight: 54,
-    paddingHorizontal: 22,
+    minHeight: theme.spacing.button,
+    paddingHorizontal: theme.spacing.lg,
   },
   secondaryButton: {
-    backgroundColor: theme.colors.surfaceMuted,
+    backgroundColor: 'transparent',
+    borderColor: theme.colors.border,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   compactButton: {
-    minHeight: 44,
-    paddingHorizontal: 16,
+    minHeight: theme.spacing.touch,
+    paddingHorizontal: theme.spacing.md,
   },
   disabledButton: {
     opacity: 0.45,
@@ -193,90 +195,92 @@ const styles = StyleSheet.create({
   },
   buttonText: {
     color: theme.colors.ink,
-    fontSize: 15,
-    fontWeight: '800',
+    fontSize: theme.typography.body,
+    fontWeight: '600',
   },
   secondaryButtonText: {
     color: theme.colors.ink,
   },
   pageTitle: {
-    gap: 7,
-    marginBottom: 24,
-    marginTop: 10,
+    gap: theme.spacing.xs,
+    marginBottom: theme.spacing.lg,
+    marginTop: theme.spacing.xs,
   },
   eyebrow: {
     color: theme.colors.accentDark,
-    fontSize: 12,
+    fontSize: theme.typography.status,
     fontWeight: '800',
     letterSpacing: 1.5,
     textTransform: 'uppercase',
   },
   title: {
     color: theme.colors.ink,
-    fontSize: 32,
-    fontWeight: '900',
-    letterSpacing: -0.8,
+    fontSize: theme.typography.screenTitle,
+    fontWeight: '700',
+    letterSpacing: -0.4,
   },
   subtitle: {
     color: theme.colors.muted,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: theme.typography.secondary,
+    lineHeight: theme.typography.secondaryLineHeight,
   },
   bottomNav: {
     backgroundColor: theme.colors.surface,
     borderTopColor: theme.colors.border,
     borderTopWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
-    gap: 10,
-    paddingBottom: 8,
+    gap: theme.spacing.xs,
+    paddingBottom: theme.spacing.xs,
     paddingHorizontal: theme.spacing.page,
-    paddingTop: 10,
+    paddingTop: theme.spacing.xs,
   },
   navItem: {
     alignItems: 'center',
-    borderRadius: theme.radius.pill,
+    borderRadius: theme.radius.small,
     flex: 1,
-    paddingVertical: 13,
+    justifyContent: 'center',
+    minHeight: theme.spacing.touch,
   },
   navItemActive: {
     backgroundColor: theme.colors.dark,
   },
   navText: {
     color: theme.colors.muted,
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: theme.typography.caption,
+    fontWeight: '500',
   },
   navTextActive: {
     color: theme.colors.accent,
+    fontWeight: '600',
   },
   centerState: {
     alignItems: 'center',
-    gap: 12,
+    gap: theme.spacing.sm,
     justifyContent: 'center',
-    minHeight: 180,
+    minHeight: theme.dimensions.emptyStateMinHeight,
   },
   emptyCard: {
     alignItems: 'flex-start',
-    gap: 12,
-    paddingVertical: 24,
+    gap: theme.spacing.sm,
+    paddingVertical: theme.spacing.lg,
   },
   emptyMark: {
     alignItems: 'center',
     backgroundColor: theme.colors.accent,
     borderRadius: theme.radius.pill,
-    height: 44,
+    height: theme.dimensions.emptyMark,
     justifyContent: 'center',
-    width: 44,
+    width: theme.dimensions.emptyMark,
   },
   emptyMarkText: {
     color: theme.colors.ink,
-    fontSize: 26,
+    fontSize: theme.typography.emptyMark,
     fontWeight: '500',
-    marginTop: -2,
+    marginTop: -theme.spacing.xxs / 2,
   },
   cardTitle: {
     color: theme.colors.ink,
-    fontSize: 18,
+    fontSize: theme.typography.cardTitle,
     fontWeight: '800',
   },
 });

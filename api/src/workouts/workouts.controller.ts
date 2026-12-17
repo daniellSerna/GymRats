@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
-import { Workout, WorkoutExercise } from '../common/domain.types';
+import type { Workout, WorkoutExercise } from '../common/domain.types';
 import { CreateWorkoutExerciseDto } from './dto/create-workout-exercise.dto';
 import { CreateWorkoutDto } from './dto/create-workout.dto';
 import { ListWorkoutsQueryDto } from './dto/list-workouts-query.dto';

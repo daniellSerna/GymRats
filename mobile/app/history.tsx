@@ -76,7 +76,7 @@ export default function HistoryScreen() {
       );
       setHistory(summaries);
     } catch {
-      setError('No se pudo cargar el historial.');
+      setError('No se pudieron cargar los entrenamientos.');
     } finally {
       setLoading(false);
     }
@@ -94,16 +94,16 @@ export default function HistoryScreen() {
     <>
       <AppScreen>
         <PageTitle
-          eyebrow="TU PROGRESO"
-          title="Historial"
-          subtitle="Cada entrenamiento suma. Aquí tienes tus últimas sesiones."
+          eyebrow="TUS SESIONES"
+          title="Entrenamiento"
+          subtitle="Consulta tus sesiones y continúa la que sigue en curso."
         />
-        {!isReady || loading ? <LoadingState label="Cargando sesiones…" /> : null}
+        {!isReady || loading ? <LoadingState label="Cargando entrenamientos…" /> : null}
         {error ? <Text style={styles.errorText}>{error}</Text> : null}
         {isReady && !loading && history.length === 0 ? (
           <EmptyState
-            title="Tu progreso empieza hoy"
-            message="Cuando termines tu primer entrenamiento, aparecerá aquí con sus series y pesos."
+            title="Aún no hay entrenamientos"
+            message="Tus sesiones aparecerán aquí con sus ejercicios, series y pesos."
           />
         ) : null}
         {history.map(({ workout, exercises }) => {
@@ -164,7 +164,7 @@ export default function HistoryScreen() {
           );
         })}
       </AppScreen>
-      <BottomNavigation active="history" />
+      <BottomNavigation active="training" />
     </>
   );
 }

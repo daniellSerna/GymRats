@@ -1,0 +1,41 @@
+ .gitignore                                       |    8 [32m+[m
+ AGENTS.md                                        |  178 [32m+[m
+ api/.env.example                                 |    1 [32m+[m
+ api/nest-cli.json                                |    8 [32m+[m
+ api/package-lock.json                            | 6164 [32m+++++++++++++++++[m
+ api/package.json                                 |   53 [32m+[m
+ api/tsconfig.build.json                          |    8 [32m+[m
+ api/tsconfig.json                                |   23 [32m+[m
+ docs/app-flow.md                                 |  133 [32m+[m
+ docs/design-spec.md                              |  208 [32m+[m
+ mobile/.gitignore                                |   43 [32m+[m
+ mobile/app.json                                  |   43 [32m+[m
+ mobile/assets/expo.icon/Assets/expo-symbol 2.svg |    3 [32m+[m
+ mobile/assets/expo.icon/Assets/grid.png          |  Bin [31m0[m -> [32m53681[m bytes
+ mobile/assets/expo.icon/icon.json                |   40 [32m+[m
+ mobile/assets/images/android-icon-background.png |  Bin [31m0[m -> [32m17549[m bytes
+ mobile/assets/images/android-icon-foreground.png |  Bin [31m0[m -> [32m78796[m bytes
+ mobile/assets/images/android-icon-monochrome.png |  Bin [31m0[m -> [32m4140[m bytes
+ mobile/assets/images/expo-badge-white.png        |  Bin [31m0[m -> [32m4129[m bytes
+ mobile/assets/images/expo-badge.png              |  Bin [31m0[m -> [32m4137[m bytes
+ mobile/assets/images/expo-logo.png               |  Bin [31m0[m -> [32m3317[m bytes
+ mobile/assets/images/favicon.png                 |  Bin [31m0[m -> [32m1129[m bytes
+ mobile/assets/images/icon.png                    |  Bin [31m0[m -> [32m799005[m bytes
+ mobile/assets/images/logo-glow.png               |  Bin [31m0[m -> [32m331624[m bytes
+ mobile/assets/images/react-logo.png              |  Bin [31m0[m -> [32m6341[m bytes
+ mobile/assets/images/react-logo@2x.png           |  Bin [31m0[m -> [32m14225[m bytes
+ mobile/assets/images/react-logo@3x.png           |  Bin [31m0[m -> [32m21252[m bytes
+ mobile/assets/images/splash-icon.png             |  Bin [31m0[m -> [32m3317[m bytes
+ mobile/assets/images/tabIcons/explore.png        |  Bin [31m0[m -> [32m215[m bytes
+ mobile/assets/images/tabIcons/explore@2x.png     |  Bin [31m0[m -> [32m347[m bytes
+ mobile/assets/images/tabIcons/explore@3x.png     |  Bin [31m0[m -> [32m468[m bytes
+ mobile/assets/images/tabIcons/home.png           |  Bin [31m0[m -> [32m253[m bytes
+ mobile/assets/images/tabIcons/home@2x.png        |  Bin [31m0[m -> [32m343[m bytes
+ mobile/assets/images/tabIcons/home@3x.png        |  Bin [31m0[m -> [32m479[m bytes
+ mobile/assets/images/tutorial-web.png            |  Bin [31m0[m -> [32m58959[m bytes
+ mobile/components/RoutinePlanner.tsx             |  477 [32m++[m
+ mobile/package-lock.json                         | 8048 [32m++++++++++++++++++++++[m
+ mobile/package.json                              |   45 [32m+[m
+ mobile/scripts/reset-project.js                  |  145 [32m+[m
+ mobile/tsconfig.json                             |   20 [32m+[m
+ 40 files changed, 15648 insertions(+)

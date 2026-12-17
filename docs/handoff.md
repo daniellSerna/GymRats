@@ -57,3 +57,20 @@ No se ejecutaron builds, comandos ni pruebas de runtime: no existe `package.json
 - Los IDs locales tienen forma UUID v4 por construcción del generador, pero no se midieron colisiones ni se probó la persistencia. El esquema/migración Prisma y SQLite comparten entidades, columnas, claves y acciones de FK; persisten las diferencias de checks y formato de ID indicadas arriba.
 - El temporizador inicia tras completar con éxito la escritura de una serie; la primera serie guarda `restSecs: null`, y series posteriores consultan el tiempo transcurrido. La revisión de código no demuestra latencia inferior a cinco segundos ni comportamiento real de navegación/background.
 - No se modificó código de producción ni esquema. Archivos de Testing tocados: `docs/test-plan.md` y `docs/handoff.md`.
+
+## Paso 1: scaffolding real (2026-12-13)
+
+- Se generaron los proyectos Expo SDK 58 con Expo Router y NestJS 12 sin reemplazar `mobile/app/`, `mobile/components/`, `mobile/db/`, `api/src/` ni `api/prisma/`. Se añadieron manifiestos, lockfiles, configuración TypeScript estricta y configuración base de Expo/Nest.
+- Dependencias instaladas: `expo-sqlite` compatible con el SDK; dependencias Expo/React Native y Expo Router; `class-validator`, `class-transformer`, `prisma` y `@prisma/client`, además de las dependencias generadas por Nest.
+- Se creó `api/.env.example` con `DATABASE_URL=` vacío. Se añadió `.gitignore` para dependencias, salidas de build y secretos, conservando el ejemplo de entorno.
+- Se añadió el script `typecheck` a ambos manifiestos para ejecutar `tsc --noEmit`.
+- **TypeScript antes/después:** móvil 0 → 0 errores. API: la primera ejecución dio 3 diagnósticos de configuración; corregida la configuración, aparecieron 6 errores TS1272 en tipos de retorno usados por controladores decorados. Tras corregir los imports de tipos, móvil y API finalizan con 0 errores.
+- `npm install` reportó 3 vulnerabilidades moderadas en móvil y 11 en API (4 bajas, 1 moderada y 6 altas). En API npm 11 avisó que los scripts de instalación de Prisma (`@prisma/client`, `prisma`, `@prisma/engines`) no están autorizados y no los ejecutó; el typecheck no depende de esos scripts. Revisar antes de generar el cliente o ejecutar Prisma CLI.
+- Paso 2 (contrato DB), Paso 3 (temporizador/transacciones) y Paso 4 (tests) siguen pendientes de confirmación; no se iniciaron en esta ronda.
+
+## Solicitud de DB para el diseño semanal (2026-12-13)
+
+- El autor eligió una rutina independiente por día, con una lista propia de ejercicios para cada uno de los siete días (`L, M, M, J, V, S, D`).
+- El contrato actual no asocia `Routine` a un día de la semana. DB debe proponer cómo persistir la asignación en Prisma y SQLite, incluyendo la política para varios planes en un día o un mismo plan reutilizado en varios días.
+- El autor decidió diseñar primero el front y conectar la persistencia después. Diseño implementa selector/catálogo con estado temporal en pantalla; DB debe definir el contrato antes de guardar o restaurar esas asignaciones.
+- La UI inicial vive en `mobile/components/RoutinePlanner.tsx` y `mobile/app/index.tsx`. El catálogo de ejercicios se lee del repositorio existente; las listas por día no se escriben en SQLite.

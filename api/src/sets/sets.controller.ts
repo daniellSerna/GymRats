@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Post, Query } from '@nestjs/common';
-import { SetEntry } from '../common/domain.types';
+import type { SetEntry } from '../common/domain.types';
 import { CreateSetEntryDto } from './dto/create-set-entry.dto';
 import { ListSetEntriesQueryDto } from './dto/list-set-entries-query.dto';
 import { SetsService } from './sets.service';
