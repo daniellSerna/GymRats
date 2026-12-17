@@ -11,6 +11,8 @@ import {
 import { AppScreen, ActionButton } from '../components/ui';
 import { theme } from '../components/theme';
 import { getLocalProfile, saveLocalProfile } from '../lib/profileRepository';
+import { useDatabase, LOCAL_USER_ID } from '../components/DatabaseProvider';
+import { getLocalUser, upsertLocalUser } from '../db/repositories/userRepository';
 
 function parseOptionalNumber(raw: string): number | null {
   const trimmed = raw.trim();
@@ -23,6 +25,7 @@ function parseOptionalNumber(raw: string): number | null {
 
 export default function RegisterScreen() {
   const router = useRouter();
+  const { database, isReady } = useDatabase();
   const [name, setName] = useState('');
   const [weight, setWeight] = useState('');
   const [height, setHeight] = useState('');
@@ -34,26 +37,31 @@ export default function RegisterScreen() {
 
   useEffect(() => {
     let active = true;
-    void getLocalProfile()
-      .then((profile) => {
-        if (!active) {
-          return;
-        }
-        if (profile) {
+    void (async () => {
+      try {
+        const localProfile = await getLocalProfile();
+        if (!active) return;
+        if (localProfile) {
           router.replace('/');
           return;
         }
-        setChecking(false);
-      })
-      .catch(() => {
-        if (active) {
-          setChecking(false);
+        if (database) {
+          const dbUser = await getLocalUser(database, LOCAL_USER_ID);
+          if (!active) return;
+          if (dbUser && dbUser.name.trim().length > 0) {
+            router.replace('/');
+            return;
+          }
         }
-      });
+        if (active) setChecking(false);
+      } catch {
+        if (active) setChecking(false);
+      }
+    })();
     return () => {
       active = false;
     };
-  }, [router]);
+  }, [database, router]);
 
   const trimmedName = name.trim();
   const nameError =
@@ -78,21 +86,23 @@ export default function RegisterScreen() {
   const isNameValid = trimmedName.length > 0 && trimmedName.length <= 30;
   const isWeightValid = weight.trim().length === 0 || (!Number.isNaN(weightValue) && weightValue !== null && weightValue >= 20 && weightValue <= 300);
   const isHeightValid = height.trim().length === 0 || (!Number.isNaN(heightValue) && heightValue !== null && heightValue >= 100 && heightValue <= 250);
-  const canSubmit = isNameValid && isWeightValid && isHeightValid && !saving && !checking;
+  const canSubmit = isNameValid && isWeightValid && isHeightValid && !saving && !checking && isReady;
 
   async function handleContinue(): Promise<void> {
     setTouched({ name: true, weight: true, height: true });
-    if (!isNameValid || !isWeightValid || !isHeightValid || saving) {
+    if (!isNameValid || !isWeightValid || !isHeightValid || saving || !database) {
       return;
     }
     setSaving(true);
     setSaveError(null);
     try {
-      await saveLocalProfile({
+      const profile = {
         name: trimmedName,
         weightKg: weight.trim().length === 0 ? null : (weightValue as number),
         heightCm: height.trim().length === 0 ? null : (heightValue as number),
-      });
+      };
+      await upsertLocalUser(database, { id: LOCAL_USER_ID, ...profile, email: null });
+      await saveLocalProfile(profile);
       router.replace('/routine/new?onboarding=1');
     } catch {
       setSaveError('No se pudo guardar el perfil. Inténtalo de nuevo.');

@@ -1,4 +1,13 @@
-﻿export interface Exercise {
+﻿export interface UserProfile {
+  id: string;
+  name: string;
+  email: string | null;
+  weightKg: number | null;
+  heightCm: number | null;
+  updatedAt: string;
+}
+
+export interface Exercise {
   id: string;
   name: string;
   zone: string;
@@ -16,21 +25,31 @@ export interface Routine {
   updatedAt: string;
 }
 
-export interface RoutineExercise {
+export interface RoutineDay {
   id: string;
   routineId: string;
+  weekday: number; // 1..7 (lunes..domingo)
+  updatedAt: string;
+}
+
+export interface RoutineExercise {
+  id: string;
+  routineDayId: string;
   exerciseId: string;
   order: number;
-  targetSets: number | null;
-  restSecs: number | null;
+  targetSets: number;
+  targetReps: number;
+  targetWeightKg: number;
   updatedAt: string;
 }
 
 export interface Workout {
   id: string;
   userId: string;
+  routineDayId: string | null;
   startedAt: string;
   endedAt: string | null;
+  restTargetSecs: number | null;
   updatedAt: string;
 }
 
@@ -49,6 +68,7 @@ export interface SetEntry {
   reps: number;
   weightKg: number;
   restSecs: number | null;
-  completedAt: string;
+  isCompleted: boolean;
+  completedAt: string | null;
   updatedAt: string;
 }

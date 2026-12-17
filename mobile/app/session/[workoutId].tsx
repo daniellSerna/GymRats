@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { getExercise } from '../../db/repositories/exerciseRepository';
-import { listRoutineExercises } from '../../db/repositories/routineRepository';
+import { getRoutineWithDays } from '../../db/repositories/routineRepository';
 import { createSetEntry, listSetEntries } from '../../db/repositories/setEntryRepository';
 import {
   finishWorkout,
@@ -77,14 +77,16 @@ export default function ActiveWorkoutScreen() {
     setLoading(true);
     setError(null);
     try {
-      const [workoutExerciseRows, exerciseHistory, routineRows] = await Promise.all([
+      const [workoutExerciseRows, exerciseHistory, routine] = await Promise.all([
         listWorkoutExercises(database, workoutId),
         getLastSetsByExercise(database, LOCAL_USER_ID, workoutId),
-        routineId ? listRoutineExercises(database, routineId) : Promise.resolve([] as RoutineExercise[]),
+        routineId ? getRoutineWithDays(database, routineId) : Promise.resolve(null),
       ]);
       const routineByExercise = new Map<string, RoutineExercise>();
-      for (const row of routineRows) {
-        routineByExercise.set(row.exerciseId, row);
+      for (const day of routine?.days ?? []) {
+        for (const row of day.exercises) {
+          routineByExercise.set(row.exerciseId, row);
+        }
       }
       const loadedExercises = await Promise.all(
         workoutExerciseRows.map(async (workoutExercise): Promise<ActiveExercise> => {
@@ -98,7 +100,7 @@ export default function ActiveWorkoutScreen() {
             exercise,
             sets,
             targetSets: routineSettings?.targetSets ?? 3,
-            restSecs: routineSettings?.restSecs ?? 90,
+            restSecs: 90,
           };
         }),
       );

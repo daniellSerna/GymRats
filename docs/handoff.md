@@ -102,3 +102,23 @@ No se ejecutaron builds, comandos ni pruebas de runtime: no existe `package.json
 ### Notas
 - `muscleGroup` se mantiene por compatibilidad y se rellena con `muscle` para la semilla.
 - No se migraron datos reales (no había requerimiento); solo se reemplazan los 8 ejemplos legacy.
+
+## Entrega de DB: contrato de rutinas por día + guardado listo (2026-12-16)
+
+- **Contrato aplicado (Prisma + SQLite alineados):**
+  - `User` perfil local: `name`, `email?`, `weightKg?`, `heightCm?` (sin auth).
+  - `Exercise`: `zone`, `muscle`, `muscleGroup` (compatibilidad).
+  - Nueva `RoutineDay` (`id` UUID, `routineId`, `weekday` 1..7, `updatedAt`, unique `routineId+weekday`).
+  - `RoutineExercise` ahora cuelga de `RoutineDay` (no de `Routine`) con `order`, `targetSets`, `targetReps`, `targetWeightKg` (sin descanso).
+  - `Workout`: `routineDayId?` y `restTargetSecs` (NULL o 60..300).
+  - `SetEntry`: `isCompleted` default false, `completedAt?`, `restSecs?`.
+  - IDs UUID cliente y `updatedAt` en tablas de entidad. CHECKs alineados (setNumber/reps/order/targets/rest/weight).
+  - No hay datos reales: esquema reemplazado (migración Prisma nueva + reset de esquema local en `initializeDatabase` cuando detecta esquema previo).
+- **Catálogo:** `mobile/db/seed/exercises.seed.ts` integrado sin cambiar IDs/nombres; inserción idempotente por `id` dentro de transacción al iniciar; guarda `CATALOG_VERSION` en `CatalogMeta`; elimina 8 ejercicios legacy solo si `isCustom=0`.
+- **Repositorios (única vía de acceso):**
+  - `mobile/db/repositories/userRepository.ts`: obtener/crear/upsert perfil local.
+  - `mobile/db/repositories/exerciseRepository.ts`: listar, filtrar por zona, buscar por nombre (+ CRUD custom existente).
+  - `mobile/db/repositories/routineRepository.ts`: listar rutinas, obtener rutina con días y ejercicios, guardar/actualizar rutina completa en UNA transacción, borrar rutina, obtener rutina del día por weekday.
+  - `mobile/db/repositories/workoutRepository.ts` y `setEntryRepository.ts` adaptados al nuevo contrato (`routineDayId/restTargetSecs`, `isCompleted/completedAt`).
+- **Pantallas:** no se tocaron pantallas como feature; solo se hizo un ajuste mínimo de compatibilidad en `mobile/app/session/[workoutId].tsx` para compilar contra el nuevo contrato de rutinas/series (sigue siendo flujo legado pendiente de rediseño de Entrenamiento).
+- **Pendiente para Diseño:** conectar `RoutineEditor` (hoy guarda borrador local en kv-store) a `routineRepository.saveRoutine()` usando un `userId`/perfil local; conectar registro local a `userRepository`; adaptar flujo de Entrenamiento al nuevo modelo (`RoutineDay`, series planificadas `isCompleted`, descanso objetivo 60-300).

@@ -1,4 +1,4 @@
-import type { SQLiteDatabase } from 'expo-sqlite';
+﻿import type { SQLiteDatabase } from 'expo-sqlite';
 import type { Workout, WorkoutExercise } from '../types';
 import { createClientId, nowIso } from './ids';
 
@@ -14,20 +14,25 @@ export async function listWorkouts(
 
 export async function createWorkout(
   database: SQLiteDatabase,
-  input: { userId: string; startedAt?: string },
+  input: { userId: string; routineDayId?: string | null; startedAt?: string; restTargetSecs?: number | null },
 ): Promise<Workout> {
   const workout: Workout = {
     id: createClientId(),
     userId: input.userId,
+    routineDayId: input.routineDayId ?? null,
     startedAt: input.startedAt ?? nowIso(),
     endedAt: null,
+    restTargetSecs: input.restTargetSecs ?? null,
     updatedAt: nowIso(),
   };
   await database.runAsync(
-    'INSERT INTO "Workout" (id, userId, startedAt, endedAt, updatedAt) VALUES (?, ?, ?, NULL, ?)',
+    `INSERT INTO "Workout" (id, userId, routineDayId, startedAt, endedAt, restTargetSecs, updatedAt)
+     VALUES (?, ?, ?, ?, NULL, ?, ?)`,
     workout.id,
     workout.userId,
+    workout.routineDayId,
     workout.startedAt,
+    workout.restTargetSecs,
     workout.updatedAt,
   );
   return workout;

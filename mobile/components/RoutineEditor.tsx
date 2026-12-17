@@ -11,7 +11,6 @@ import {
 } from 'react-native';
 import Animated, {
   FadeInDown,
-  FadeOut,
   LinearTransition,
   interpolateColor,
   useAnimatedStyle,
@@ -23,14 +22,13 @@ import Animated, {
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { listExercises } from '../db/repositories/exerciseRepository';
+import { getRoutineWithDays, listRoutines, saveRoutine } from '../db/repositories/routineRepository';
 import type { Exercise } from '../db/types';
-import { useDatabase } from './DatabaseProvider';
+import { useDatabase, LOCAL_USER_ID } from './DatabaseProvider';
 import { ActionButton, Card } from './ui';
 import { theme } from './theme';
 import {
   createEmptyPlan,
-  getRoutineDraft,
-  saveRoutineDraft,
   TRAINING_DAYS,
   type RoutineExerciseDraft,
   type RoutinePlanDraft,
@@ -54,11 +52,25 @@ const DEFAULT_REPS = 10;
 const DEFAULT_WEIGHT = 0;
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
+const DAY_TO_WEEKDAY: Record<TrainingDayId, number> = {
+  monday: 1,
+  tuesday: 2,
+  wednesday: 3,
+  thursday: 4,
+  friday: 5,
+  saturday: 6,
+  sunday: 7,
+};
+
+const WEEKDAY_TO_DAY = Object.fromEntries(
+  Object.entries(DAY_TO_WEEKDAY).map(([dayId, weekday]) => [weekday, dayId as TrainingDayId]),
+) as Record<number, TrainingDayId>;
+
 function toDraft(exercise: Exercise): RoutineExerciseDraft {
   return {
     exerciseId: exercise.id,
     name: exercise.name,
-    muscleGroup: exercise.muscleGroup,
+    muscleGroup: exercise.muscleGroup || exercise.muscle,
     targetSets: DEFAULT_SETS,
     targetReps: DEFAULT_REPS,
     targetWeightKg: DEFAULT_WEIGHT,
@@ -72,6 +84,20 @@ function formatTarget(item: RoutineExerciseDraft): string {
   return `${item.targetSets} x ${item.targetReps} · ${weight} kg`;
 }
 
+function snapshotPlan(selectedDayIds: TrainingDayId[], plan: RoutinePlanDraft): string {
+  return JSON.stringify(
+    selectedDayIds.map((dayId) => ({
+      dayId,
+      exercises: plan[dayId].map((e) => ({
+        exerciseId: e.exerciseId,
+        targetSets: e.targetSets,
+        targetReps: e.targetReps,
+        targetWeightKg: e.targetWeightKg,
+      })),
+    })),
+  );
+}
+
 function parsePositiveInt(raw: string): number | null {
   const value = Number(raw.trim());
   return Number.isInteger(value) && value > 0 ? value : null;
@@ -79,9 +105,7 @@ function parsePositiveInt(raw: string): number | null {
 
 function parseNonNegativeNumber(raw: string): number | null {
   const trimmed = raw.trim();
-  if (trimmed.length === 0) {
-    return null;
-  }
+  if (trimmed.length === 0) return null;
   const value = Number(trimmed.replace(',', '.'));
   return Number.isFinite(value) && value >= 0 ? value : null;
 }
@@ -129,21 +153,7 @@ function PressableScale({
   );
 }
 
-function DayButton({
-  label,
-  name,
-  selected,
-  hasExercises,
-  incomplete,
-  onPress,
-}: {
-  label: string;
-  name: string;
-  selected: boolean;
-  hasExercises: boolean;
-  incomplete: boolean;
-  onPress: () => void;
-}) {
+function DayButton({ label, name, selected, hasExercises, incomplete, onPress }: { label: string; name: string; selected: boolean; hasExercises: boolean; incomplete: boolean; onPress: () => void; }) {
   const reduceMotion = useReducedMotion();
   const progress = useSharedValue(selected ? 1 : 0);
   const scale = useSharedValue(1);
@@ -151,26 +161,16 @@ function DayButton({
   useEffect(() => {
     progress.value = withTiming(selected ? 1 : 0, { duration: reduceMotion ? 0 : theme.motion.colorDuration });
     if (selected && !reduceMotion) {
-      scale.value = withSequence(
-        withTiming(1.04, { duration: 90 }),
-        withTiming(1, { duration: 90 }),
-      );
+      scale.value = withSequence(withTiming(1.04, { duration: 90 }), withTiming(1, { duration: 90 }));
     }
   }, [progress, reduceMotion, scale, selected]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     backgroundColor: interpolateColor(progress.value, [0, 1], [theme.colors.surface, theme.colors.accent]),
-    borderColor: interpolateColor(
-      progress.value,
-      [0, 1],
-      [incomplete ? theme.colors.danger : theme.colors.border, theme.colors.accent],
-    ),
+    borderColor: interpolateColor(progress.value, [0, 1], [incomplete ? theme.colors.danger : theme.colors.border, theme.colors.accent]),
     transform: [{ scale: scale.value }],
   }));
-
-  const labelStyle = useAnimatedStyle(() => ({
-    color: interpolateColor(progress.value, [0, 1], [theme.colors.muted, theme.colors.ink]),
-  }));
+  const labelStyle = useAnimatedStyle(() => ({ color: interpolateColor(progress.value, [0, 1], [theme.colors.muted, theme.colors.ink]) }));
 
   return (
     <AnimatedPressable
@@ -182,7 +182,7 @@ function DayButton({
         scale.value = withTiming(reduceMotion ? 1 : theme.motion.pressScale, { duration: theme.motion.pressDuration });
       }}
       onPressOut={() => {
-        scale.value = withTiming(selected ? 1 : 1, { duration: theme.motion.pressDuration });
+        scale.value = withTiming(1, { duration: theme.motion.pressDuration });
       }}
       style={[styles.dayButton, animatedStyle]}
     >
@@ -199,6 +199,7 @@ export function RoutineEditor({ onSaved, showBack = false, onBack, bottomPadding
   const [catalog, setCatalog] = useState<Exercise[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [routineId, setRoutineId] = useState<string | null>(null);
   const [selectedDayIds, setSelectedDayIds] = useState<TrainingDayId[]>(['monday']);
   const [activeDayId, setActiveDayId] = useState<TrainingDayId>('monday');
   const [plan, setPlan] = useState<RoutinePlanDraft>(createEmptyPlan());
@@ -214,18 +215,50 @@ export function RoutineEditor({ onSaved, showBack = false, onBack, bottomPadding
   const [saveError, setSaveError] = useState<string | null>(null);
   const [showValidation, setShowValidation] = useState(false);
   const [rowMenu, setRowMenu] = useState<EditTarget | null>(null);
+  const [lastSavedSnapshot, setLastSavedSnapshot] = useState('');
+  const [saveConfirmed, setSaveConfirmed] = useState(false);
 
   const load = useCallback(async () => {
     if (!database) return;
     setLoading(true);
     setLoadError(null);
     try {
-      const [exercises, draft] = await Promise.all([listExercises(database), getRoutineDraft()]);
+      const [exercises, routines] = await Promise.all([listExercises(database), listRoutines(database, LOCAL_USER_ID)]);
       setCatalog(exercises);
-      if (draft && draft.selectedDayIds.length > 0) {
-        setSelectedDayIds(draft.selectedDayIds);
-        setPlan(draft.plan);
-        setActiveDayId(draft.selectedDayIds[0]);
+      const existing = routines[0];
+      if (existing) {
+        setRoutineId(existing.id);
+        const detail = await getRoutineWithDays(database, existing.id);
+        if (detail && detail.days.length > 0) {
+          const nextPlan = createEmptyPlan();
+          const nextSelected: TrainingDayId[] = [];
+          for (const day of detail.days) {
+            const dayId = WEEKDAY_TO_DAY[day.weekday];
+            if (!dayId) continue;
+            nextSelected.push(dayId);
+            nextPlan[dayId] = day.exercises.map((exercise) => ({
+              exerciseId: exercise.exerciseId,
+              name: exercise.exerciseName,
+              muscleGroup: exercise.muscle,
+              targetSets: exercise.targetSets,
+              targetReps: exercise.targetReps,
+              targetWeightKg: exercise.targetWeightKg,
+            }));
+          }
+          if (nextSelected.length > 0) {
+            setSelectedDayIds(nextSelected);
+            setPlan(nextPlan);
+            setActiveDayId(nextSelected[0]);
+            setLastSavedSnapshot(snapshotPlan(nextSelected, nextPlan));
+            setSaveConfirmed(true);
+          } else {
+            setLastSavedSnapshot(snapshotPlan(['monday'], createEmptyPlan()));
+          }
+        } else {
+          setLastSavedSnapshot(snapshotPlan(['monday'], createEmptyPlan()));
+        }
+      } else {
+        setLastSavedSnapshot(snapshotPlan(['monday'], createEmptyPlan()));
       }
     } catch {
       setLoadError('No se pudo cargar la rutina.');
@@ -254,7 +287,9 @@ export function RoutineEditor({ onSaved, showBack = false, onBack, bottomPadding
   const activeDay = TRAINING_DAYS.find((day) => day.id === activeDayId) ?? TRAINING_DAYS[0];
   const activeExercises = plan[activeDayId];
   const incompleteDayIds = useMemo(() => selectedDayIds.filter((dayId) => plan[dayId].length === 0), [plan, selectedDayIds]);
-  const canSave = selectedDayIds.length > 0 && incompleteDayIds.length === 0 && !saving;
+  const currentSnapshot = useMemo(() => snapshotPlan(selectedDayIds, plan), [plan, selectedDayIds]);
+  const hasChanges = currentSnapshot !== lastSavedSnapshot;
+  const canSave = selectedDayIds.length > 0 && incompleteDayIds.length === 0 && !saving && Boolean(database) && hasChanges;
 
   function selectActiveDay(dayId: TrainingDayId): void { setActiveDayId(dayId); }
 
@@ -265,6 +300,7 @@ export function RoutineEditor({ onSaved, showBack = false, onBack, bottomPadding
       const day = TRAINING_DAYS.find((item) => item.id === dayId);
       const hasExercises = plan[dayId].length > 0;
       const removeDay = () => {
+        setSaveConfirmed(false);
         setSelectedDayIds((current) => {
           const next = current.filter((id) => id !== dayId);
           if (activeDayId === dayId) setActiveDayId(next[0]);
@@ -274,13 +310,14 @@ export function RoutineEditor({ onSaved, showBack = false, onBack, bottomPadding
       if (hasExercises) {
         Alert.alert('Quitar día', `Si quitas ${day?.name ?? 'este día'} se eliminarán los ejercicios asignados.`, [
           { text: 'Cancelar', style: 'cancel' },
-          { text: 'Quitar día', style: 'destructive', onPress: () => { setPlan((current) => ({ ...current, [dayId]: [] })); removeDay(); } },
+          { text: 'Quitar día', style: 'destructive', onPress: () => { setSaveConfirmed(false); setPlan((current) => ({ ...current, [dayId]: [] })); removeDay(); } },
         ]);
         return;
       }
       removeDay();
       return;
     }
+    setSaveConfirmed(false);
     setSelectedDayIds((current) => {
       const next = [...current, dayId];
       next.sort((a, b) => TRAINING_DAYS.findIndex((d) => d.id === a) - TRAINING_DAYS.findIndex((d) => d.id === b));
@@ -290,13 +327,16 @@ export function RoutineEditor({ onSaved, showBack = false, onBack, bottomPadding
   }
 
   function addExercise(exercise: Exercise): void {
+    setSaveConfirmed(false);
     setPlan((current) => ({ ...current, [activeDayId]: [...current[activeDayId], toDraft(exercise)] }));
   }
   function removeExercise(dayId: TrainingDayId, index: number): void {
+    setSaveConfirmed(false);
     setPlan((current) => ({ ...current, [dayId]: current[dayId].filter((_, itemIndex) => itemIndex !== index) }));
     setRowMenu(null);
   }
   function moveExercise(dayId: TrainingDayId, index: number, direction: -1 | 1): void {
+    setSaveConfirmed(false);
     setPlan((current) => {
       const items = [...current[dayId]];
       const nextIndex = index + direction;
@@ -326,6 +366,7 @@ export function RoutineEditor({ onSaved, showBack = false, onBack, bottomPadding
       setEditError('Revisa los valores. Series y repeticiones deben ser mayores que cero.');
       return;
     }
+    setSaveConfirmed(false);
     setPlan((current) => {
       const items = [...current[editTarget.dayId]];
       const existing = items[editTarget.index];
@@ -338,16 +379,60 @@ export function RoutineEditor({ onSaved, showBack = false, onBack, bottomPadding
 
   async function handleSave(): Promise<void> {
     setShowValidation(true);
-    if (!canSave) return;
+    if (!canSave || !database) return;
     setSaving(true);
     setSaveError(null);
     try {
-      // Persistencia local del borrador. La escritura transaccional en SQLite
-      // (Routine/RoutineDay/RoutineExercise) queda pendiente de contrato DB.
-      await saveRoutineDraft({ selectedDayIds, plan });
+      const saved = await saveRoutine(database, {
+        id: routineId ?? undefined,
+        userId: LOCAL_USER_ID,
+        name: 'Mi rutina',
+        days: selectedDayIds.map((dayId) => ({
+          weekday: DAY_TO_WEEKDAY[dayId],
+          exercises: plan[dayId].map((exercise, index) => ({
+            exerciseId: exercise.exerciseId,
+            order: index + 1,
+            targetSets: exercise.targetSets,
+            targetReps: exercise.targetReps,
+            targetWeightKg: exercise.targetWeightKg,
+          })),
+        })),
+      });
+      // Confirmar que quedó persistida leyéndola de DB (reflejada en datos / Entrenamiento).
+      const confirmed = await getRoutineWithDays(database, saved.id);
+      if (!confirmed || confirmed.days.length === 0) {
+        throw new Error('La rutina se guardó pero no se pudo confirmar.');
+      }
+      const confirmedPlan = createEmptyPlan();
+      const confirmedSelected: TrainingDayId[] = [];
+      for (const day of confirmed.days) {
+        const dayId = WEEKDAY_TO_DAY[day.weekday];
+        if (!dayId) continue;
+        confirmedSelected.push(dayId);
+        confirmedPlan[dayId] = day.exercises.map((exercise) => ({
+          exerciseId: exercise.exerciseId,
+          name: exercise.exerciseName,
+          muscleGroup: exercise.muscle,
+          targetSets: exercise.targetSets,
+          targetReps: exercise.targetReps,
+          targetWeightKg: exercise.targetWeightKg,
+        }));
+      }
+      if (confirmedSelected.length > 0) {
+        setSelectedDayIds(confirmedSelected);
+        setPlan(confirmedPlan);
+        setActiveDayId((current) => (confirmedSelected.includes(current) ? current : confirmedSelected[0]));
+        setLastSavedSnapshot(snapshotPlan(confirmedSelected, confirmedPlan));
+      } else {
+        setLastSavedSnapshot(snapshotPlan(selectedDayIds, plan));
+      }
+      setRoutineId(saved.id);
+      setSaveConfirmed(true);
       onSaved();
-    } catch {
-      setSaveError('No se pudo guardar la rutina. Inténtalo de nuevo.');
+    } catch (error) {
+      console.error('Error guardando rutina:', error);
+      const message = error instanceof Error ? error.message : 'Error desconocido.';
+      setSaveError(`No se pudo guardar la rutina. ${message}`);
     } finally {
       setSaving(false);
     }
@@ -394,12 +479,7 @@ export function RoutineEditor({ onSaved, showBack = false, onBack, bottomPadding
         <Card style={[styles.card, styles.exercisesCard]}>
           <View style={styles.cardHeaderRow}>
             <Text style={styles.sectionTitle}>Ejercicios</Text>
-            <PressableScale
-              accessibilityRole="button"
-              accessibilityLabel="Añadir ejercicio"
-              onPress={() => setPickerOpen(true)}
-              style={styles.addIconButton}
-            >
+            <PressableScale accessibilityRole="button" accessibilityLabel="Añadir ejercicio" onPress={() => setPickerOpen(true)} style={styles.addIconButton}>
               <Feather name="plus" size={22} color={theme.colors.ink} />
             </PressableScale>
           </View>
@@ -410,15 +490,7 @@ export function RoutineEditor({ onSaved, showBack = false, onBack, bottomPadding
                 const isActive = day.id === activeDayId;
                 const isIncomplete = showValidation && plan[day.id].length === 0;
                 return (
-                  <DayChip
-                    key={day.id}
-                    label={day.name}
-                    count={plan[day.id].length}
-                    active={isActive}
-                    incomplete={isIncomplete}
-                    reduceMotion={Boolean(reduceMotion)}
-                    onPress={() => selectActiveDay(day.id)}
-                  />
+                  <DayChip key={day.id} label={day.name} count={plan[day.id].length} active={isActive} incomplete={isIncomplete} reduceMotion={Boolean(reduceMotion)} onPress={() => selectActiveDay(day.id)} />
                 );
               })}
             </ScrollView>
@@ -441,30 +513,15 @@ export function RoutineEditor({ onSaved, showBack = false, onBack, bottomPadding
           ) : null}
 
           {activeExercises.map((item, index) => (
-            <Animated.View
-              key={`${item.exerciseId}-${index}`}
-              entering={reduceMotion ? undefined : FadeInDown.delay(Math.min(index, theme.motion.staggerMax) * theme.motion.staggerDelay).duration(200)}
-              layout={reduceMotion ? undefined : LinearTransition.duration(150)}
-            >
+            <Animated.View key={`${item.exerciseId}-${index}`} entering={reduceMotion ? undefined : FadeInDown.delay(Math.min(index, theme.motion.staggerMax) * theme.motion.staggerDelay).duration(200)} layout={reduceMotion ? undefined : LinearTransition.duration(150)}>
               {index > 0 ? <View style={styles.separator} /> : null}
-              <PressableScale
-                accessibilityRole="button"
-                accessibilityLabel={`Editar ${item.name}`}
-                onPress={() => openEdit(activeDayId, index)}
-                style={styles.exerciseRow}
-              >
+              <PressableScale accessibilityRole="button" accessibilityLabel={`Editar ${item.name}`} onPress={() => openEdit(activeDayId, index)} style={styles.exerciseRow}>
                 <Text style={styles.orderNumber}>{index + 1}</Text>
                 <View style={styles.exerciseInfo}>
                   <Text style={styles.exerciseName}>{item.name}</Text>
                   <Text style={styles.exerciseMeta}>{formatTarget(item)}</Text>
                 </View>
-                <PressableScale
-                  accessibilityRole="button"
-                  accessibilityLabel={`Opciones para ${item.name}`}
-                  hitSlop={8}
-                  onPress={() => setRowMenu({ dayId: activeDayId, index })}
-                  style={styles.dragHandle}
-                >
+                <PressableScale accessibilityRole="button" accessibilityLabel={`Opciones para ${item.name}`} hitSlop={8} onPress={() => setRowMenu({ dayId: activeDayId, index })} style={styles.dragHandle}>
                   <Feather name="menu" size={22} color={theme.colors.muted} />
                 </PressableScale>
               </PressableScale>
@@ -474,11 +531,9 @@ export function RoutineEditor({ onSaved, showBack = false, onBack, bottomPadding
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: Math.max(theme.spacing.sm, bottomPadding) }]}>
-        {showValidation && incompleteDayIds.length > 0 ? (
-          <Text style={styles.validationText}>Añade al menos un ejercicio a cada día</Text>
-        ) : null}
+        {showValidation && incompleteDayIds.length > 0 ? <Text style={styles.validationText}>Añade al menos un ejercicio a cada día</Text> : null}
         {saveError ? <Text style={styles.errorText}>{saveError}</Text> : null}
-        <ActionButton disabled={!canSave} label={saving ? 'Guardando...' : 'Guardar rutina'} onPress={() => void handleSave()} />
+        <ActionButton disabled={!canSave} label={saving ? 'Guardando...' : (!hasChanges && saveConfirmed ? 'Guardado ✓' : 'Guardar rutina')} onPress={() => void handleSave()} />
       </View>
 
       <Modal visible={pickerOpen} animationType="slide" transparent onRequestClose={() => setPickerOpen(false)}>
@@ -565,24 +620,11 @@ export function RoutineEditor({ onSaved, showBack = false, onBack, bottomPadding
 function DayChip({ label, count, active, incomplete, reduceMotion, onPress }: { label: string; count: number; active: boolean; incomplete: boolean; reduceMotion: boolean; onPress: () => void; }) {
   const progress = useSharedValue(active ? 1 : 0);
   const scale = useSharedValue(1);
-  useEffect(() => {
-    progress.value = withTiming(active ? 1 : 0, { duration: reduceMotion ? 0 : theme.motion.slideDuration });
-  }, [active, progress, reduceMotion]);
-  const animatedStyle = useAnimatedStyle(() => ({
-    backgroundColor: interpolateColor(progress.value, [0, 1], [theme.colors.surface, theme.colors.darkMuted]),
-    borderColor: interpolateColor(progress.value, [0, 1], [incomplete ? theme.colors.danger : theme.colors.border, theme.colors.darkMuted]),
-    transform: [{ scale: scale.value }],
-  }));
+  useEffect(() => { progress.value = withTiming(active ? 1 : 0, { duration: reduceMotion ? 0 : theme.motion.slideDuration }); }, [active, progress, reduceMotion]);
+  const animatedStyle = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(progress.value, [0, 1], [theme.colors.surface, theme.colors.darkMuted]), borderColor: interpolateColor(progress.value, [0, 1], [incomplete ? theme.colors.danger : theme.colors.border, theme.colors.darkMuted]), transform: [{ scale: scale.value }] }));
   const textStyle = useAnimatedStyle(() => ({ color: interpolateColor(progress.value, [0, 1], [theme.colors.muted, theme.colors.ink]) }));
   return (
-    <AnimatedPressable
-      accessibilityRole="button"
-      accessibilityState={{ selected: active }}
-      onPress={onPress}
-      onPressIn={() => { scale.value = withTiming(reduceMotion ? 1 : theme.motion.pressScale, { duration: theme.motion.pressDuration }); }}
-      onPressOut={() => { scale.value = withTiming(1, { duration: theme.motion.pressDuration }); }}
-      style={[styles.dayChip, animatedStyle]}
-    >
+    <AnimatedPressable accessibilityRole="button" accessibilityState={{ selected: active }} onPress={onPress} onPressIn={() => { scale.value = withTiming(reduceMotion ? 1 : theme.motion.pressScale, { duration: theme.motion.pressDuration }); }} onPressOut={() => { scale.value = withTiming(1, { duration: theme.motion.pressDuration }); }} style={[styles.dayChip, animatedStyle]}>
       <Animated.Text style={[styles.dayChipLabel, textStyle]}>{label} · {count}</Animated.Text>
       {active ? <Animated.View style={styles.dayChipIndicator} /> : null}
     </AnimatedPressable>

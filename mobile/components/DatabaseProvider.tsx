@@ -2,6 +2,7 @@
 import type { PropsWithChildren } from 'react';
 import type { SQLiteDatabase } from '../db/database';
 import { openGymRatsDatabase } from '../db/database';
+import { createLocalUser } from '../db/repositories/userRepository';
 
 export const LOCAL_USER_ID = '00000000-0000-4000-8000-000000000099';
 
@@ -23,12 +24,13 @@ export function DatabaseProvider({ children }: PropsWithChildren) {
     async function initialize(): Promise<void> {
       try {
         const openedDatabase = await openGymRatsDatabase();
-        await openedDatabase.runAsync(
-          'INSERT OR IGNORE INTO "User" (id, email, updatedAt) VALUES (?, ?, ?)',
-          LOCAL_USER_ID,
-          'local@gymrats.local',
-          new Date().toISOString(),
-        );
+        await createLocalUser(openedDatabase, {
+          id: LOCAL_USER_ID,
+          name: '',
+          email: null,
+          weightKg: null,
+          heightCm: null,
+        });
         if (active) {
           setDatabase(openedDatabase);
         }
