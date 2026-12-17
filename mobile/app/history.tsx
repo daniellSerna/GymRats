@@ -1,382 +1,689 @@
-import { useCallback, useState } from 'react';
-import { useFocusEffect, useRouter } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import {
-  listWorkouts,
-  listWorkoutExercises,
-} from '../db/repositories/workoutRepository';
-import { getExercise } from '../db/repositories/exerciseRepository';
-import { listSetEntries } from '../db/repositories/setEntryRepository';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { getRoutineWithDays, listRoutines } from '../db/repositories/routineRepository';
-import type { SetEntry, Workout } from '../db/types';
-import { BottomNavigation, Card, LoadingState, PageTitle, AppScreen, EmptyState } from '../components/ui';
+import type { RoutineExerciseDetail } from '../db/repositories/routineRepository';
+import { AppScreen, BottomNavigation, Card, LoadingState } from '../components/ui';
 import { useDatabase, LOCAL_USER_ID } from '../components/DatabaseProvider';
 import { theme } from '../components/theme';
-
-interface HistoryExercise {
-  name: string;
-  sets: SetEntry[];
-}
-
-interface HistoryWorkout {
-  workout: Workout;
-  exercises: HistoryExercise[];
-}
-
-interface RoutineSummaryDay {
-  weekday: number;
-  name: string;
-  exercises: Array<{ name: string; targetSets: number; targetReps: number; targetWeightKg: number }>;
-}
+import Storage from 'expo-sqlite/kv-store';
 
 const WEEKDAY_NAMES: Record<number, string> = {
   1: 'Lunes',
   2: 'Martes',
-  3: 'Miércoles',
+  3: 'Mi?rcoles',
   4: 'Jueves',
   5: 'Viernes',
-  6: 'Sábado',
+  6: 'S?bado',
   7: 'Domingo',
 };
 
-function formatDate(value: string): string {
-  return new Intl.DateTimeFormat('es-ES', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(value));
+const REST_OPTIONS = [1, 2, 3] as const;
+
+function getTodayWeekday(): number {
+  // getDay() usa la zona horaria local del dispositivo: 0=domingo, 1=lunes...
+  const jsDay = new Date().getDay();
+  return jsDay === 0 ? 7 : jsDay;
 }
 
-function formatDuration(startedAt: string, endedAt: string | null): string {
-  if (!endedAt) {
-    return 'En curso';
-  }
-  const seconds = Math.max(
-    0,
-    Math.floor((new Date(endedAt).getTime() - new Date(startedAt).getTime()) / 1000),
-  );
-  const minutes = Math.floor(seconds / 60);
-  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+function formatTime(totalSeconds: number): string {
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}:${String(seconds).padStart(2, '0')}`;
 }
 
-export default function HistoryScreen() {
-  const router = useRouter();
+type Phase = 'idle' | 'working' | 'resting';
+
+interface SessionState {
+  exerciseIndex: number;
+  setIndex: number; // 0-based
+  weights: Record<string, string>; // key: exerciseId:setNumber
+}
+
+function storageKey(date: string): string {
+  return `gymrats.training.${date}`;
+}
+
+function todayKey(): string {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export default function TrainingScreen() {
   const { database, isReady } = useDatabase();
-  const [history, setHistory] = useState<HistoryWorkout[]>([]);
-  const [routineDays, setRoutineDays] = useState<RoutineSummaryDay[]>([]);
-  const [routineName, setRoutineName] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [exercises, setExercises] = useState<RoutineExerciseDetail[]>([]);
 
-  const loadHistory = useCallback(async () => {
-    if (!database) {
-      return;
-    }
+  const [phase, setPhase] = useState<Phase>('idle');
+  const [restMinutes, setRestMinutes] = useState<number>(3);
+  const [restRemaining, setRestRemaining] = useState(180);
+  const [showRestOptions, setShowRestOptions] = useState(false);
+  const [exerciseIndex, setExerciseIndex] = useState(0);
+  const [setIndex, setSetIndex] = useState(0);
+  const [weights, setWeights] = useState<Record<string, string>>({});
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const todayWeekday = useMemo(() => getTodayWeekday(), []);
+  const todayName = WEEKDAY_NAMES[todayWeekday] ?? 'Hoy';
+  const dateKey = useMemo(() => todayKey(), []);
+
+  const currentExercise = exercises[exerciseIndex] ?? null;
+
+  const load = useCallback(async () => {
+    if (!database) return;
     setLoading(true);
     setError(null);
     try {
-      const [workouts, routines] = await Promise.all([
-        listWorkouts(database, LOCAL_USER_ID),
-        listRoutines(database, LOCAL_USER_ID),
-      ]);
-
+      const routines = await listRoutines(database, LOCAL_USER_ID);
       const routine = routines[0];
-      if (routine) {
-        const detail = await getRoutineWithDays(database, routine.id);
-        if (detail && detail.days.length > 0) {
-          setRoutineName(detail.name);
-          setRoutineDays(
-            detail.days.map((day) => ({
-              weekday: day.weekday,
-              name: WEEKDAY_NAMES[day.weekday] ?? `Día ${day.weekday}`,
-              exercises: day.exercises.map((exercise) => ({
-                name: exercise.exerciseName,
-                targetSets: exercise.targetSets,
-                targetReps: exercise.targetReps,
-                targetWeightKg: exercise.targetWeightKg,
-              })),
-            })),
-          );
-        } else {
-          setRoutineName(null);
-          setRoutineDays([]);
-        }
-      } else {
-        setRoutineName(null);
-        setRoutineDays([]);
+      if (!routine) {
+        setExercises([]);
+        return;
       }
+      const detail = await getRoutineWithDays(database, routine.id);
+      const today = detail?.days.find((day) => day.weekday === todayWeekday);
+      const dayExercises = today?.exercises ?? [];
+      setExercises(dayExercises);
 
-      const summaries = await Promise.all(
-        workouts.map(async (workout): Promise<HistoryWorkout> => {
-          const workoutExercises = await listWorkoutExercises(database, workout.id);
-          const exercises = await Promise.all(
-            workoutExercises.map(async (workoutExercise) => {
-              const [exercise, sets] = await Promise.all([
-                getExercise(database, workoutExercise.exerciseId),
-                listSetEntries(database, workoutExercise.id),
-              ]);
-              return { name: exercise?.name ?? 'Ejercicio', sets };
-            }),
-          );
-          return { workout, exercises };
-        }),
-      );
-      setHistory(summaries);
-    } catch {
-      setError('No se pudieron cargar los datos de entrenamiento.');
+      const raw = await Storage.getItem(storageKey(dateKey));
+      if (raw) {
+        const parsed = JSON.parse(raw) as SessionState;
+        setExerciseIndex(Math.min(parsed.exerciseIndex ?? 0, Math.max(dayExercises.length - 1, 0)));
+        setSetIndex(parsed.setIndex ?? 0);
+        setWeights(parsed.weights ?? {});
+      } else {
+        setExerciseIndex(0);
+        setSetIndex(0);
+        setWeights({});
+      }
+      setPhase('idle');
+      setRestRemaining(restMinutes * 60);
+    } catch (cause) {
+      console.error('Error cargando entrenamiento:', cause);
+      setError('No se pudo cargar el entrenamiento de hoy.');
     } finally {
       setLoading(false);
     }
-  }, [database]);
+  }, [database, dateKey, restMinutes, todayWeekday]);
 
   useFocusEffect(
     useCallback(() => {
       if (isReady) {
-        void loadHistory();
+        void load();
       }
-    }, [isReady, loadHistory]),
+      return () => {
+        if (timerRef.current) {
+          clearInterval(timerRef.current);
+          timerRef.current = null;
+        }
+      };
+    }, [isReady, load]),
   );
 
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, []);
+
+  const persist = useCallback(async (next: SessionState) => {
+    try {
+      await Storage.setItem(storageKey(dateKey), JSON.stringify(next));
+    } catch (cause) {
+      console.error('No se pudo guardar el progreso:', cause);
+    }
+  }, [dateKey]);
+
+  const setWeightForCurrent = useCallback((value: string) => {
+    if (!currentExercise) return;
+    const key = `${currentExercise.id}:${setIndex + 1}`;
+    setWeights((prev) => {
+      const next = { ...prev, [key]: value };
+      void persist({ exerciseIndex, setIndex, weights: next });
+      return next;
+    });
+  }, [currentExercise, exerciseIndex, persist, setIndex]);
+
+  const currentWeight = useMemo(() => {
+    if (!currentExercise) return '';
+    const key = `${currentExercise.id}:${setIndex + 1}`;
+    return weights[key] ?? (currentExercise.targetWeightKg > 0 ? String(currentExercise.targetWeightKg) : '');
+  }, [currentExercise, setIndex, weights]);
+
+  function stopTimer(): void {
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+  }
+
+  function startRestWithAdvance(nextExerciseIndex: number, nextSetIndex: number): void {
+    stopTimer();
+    const total = restMinutes * 60;
+    setPhase('resting');
+    setRestRemaining(total);
+    timerRef.current = setInterval(() => {
+      setRestRemaining((prev) => {
+        if (prev <= 1) {
+          stopTimer();
+          setExerciseIndex(nextExerciseIndex);
+          setSetIndex(nextSetIndex);
+          setPhase('idle');
+          return restMinutes * 60;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+  }
+
+  function handlePrimaryPress(): void {
+    if (!currentExercise) return;
+    if (phase === 'idle') {
+      setPhase('working');
+      return;
+    }
+    if (phase === 'working') {
+      const key = `${currentExercise.id}:${setIndex + 1}`;
+      const value = currentWeight;
+      const nextWeights = { ...weights, [key]: value };
+      setWeights(nextWeights);
+
+      const totalSets = currentExercise.targetSets;
+      let nextSetIndex = setIndex + 1;
+      let nextExerciseIndex = exerciseIndex;
+
+      if (nextSetIndex >= totalSets) {
+        if (exerciseIndex + 1 < exercises.length) {
+          nextExerciseIndex = exerciseIndex + 1;
+          nextSetIndex = 0;
+        } else {
+          nextExerciseIndex = exerciseIndex;
+          nextSetIndex = totalSets - 1;
+          // ?ltimo: igual descansamos y quedamos ah?
+        }
+      }
+
+      void persist({ exerciseIndex: nextExerciseIndex, setIndex: nextSetIndex, weights: nextWeights });
+      // Si era la ?ltima serie del ?ltimo ejercicio, no avanzar m?s
+      const isLast = (setIndex + 1 >= totalSets) && (exerciseIndex + 1 >= exercises.length);
+      if (isLast) {
+        startRestWithAdvance(exerciseIndex, Math.max(totalSets - 1, 0));
+      } else {
+        startRestWithAdvance(nextExerciseIndex, nextSetIndex);
+      }
+      return;
+    }
+    if (phase === 'resting') {
+      // saltar descanso manualmente
+      stopTimer();
+      // m?s simple: recalcular
+      const totalSets = currentExercise.targetSets;
+      const isLast = (setIndex + 1 >= totalSets) && (exerciseIndex + 1 >= exercises.length);
+      if (isLast) {
+        setExerciseIndex(exerciseIndex);
+        setSetIndex(Math.max(totalSets - 1, 0));
+      } else if (setIndex + 1 >= totalSets) {
+        setExerciseIndex(exerciseIndex + 1);
+        setSetIndex(0);
+      } else {
+        setExerciseIndex(exerciseIndex);
+        setSetIndex(setIndex + 1);
+      }
+      setPhase('idle');
+      setRestRemaining(restMinutes * 60);
+    }
+  }
+
+  const primaryLabel =
+    phase === 'idle' ? 'Iniciar' : phase === 'working' ? 'Descanso' : formatTime(restRemaining);
+
+  const primaryHint =
+    phase === 'working'
+      ? 'Est?s en la serie. Pulsa cuando termines.'
+      : phase === 'resting'
+        ? 'Descansando... toca para saltar.'
+        : 'Pulsa para iniciar la serie.';
+
   return (
-    <>
-      <AppScreen>
-        <PageTitle
-          eyebrow="TUS SESIONES"
-          title="Entrenamiento"
-          subtitle="Consulta tu rutina guardada y tus sesiones."
-        />
-        {!isReady || loading ? <LoadingState label="Cargando entrenamiento..." /> : null}
-        {error ? <Text style={styles.errorText}>{error}</Text> : null}
-
-        {isReady && !loading && routineDays.length > 0 ? (
-          <Card style={styles.routineCard}>
-            <View style={styles.routineHeader}>
-              <View style={styles.workoutDateGroup}>
-                <Text style={styles.sectionLabel}>RUTINA GUARDADA</Text>
-                <Text style={styles.workoutDate}>{routineName ?? 'Mi rutina'}</Text>
-                <Text style={styles.workoutSummary}>
-                  {routineDays.length} {routineDays.length === 1 ? 'día' : 'días'} configurados
-                </Text>
-              </View>
-            </View>
+    <View style={styles.root}>
+      <AppScreen scroll={false} contentStyle={styles.screenContent}>
+        <View style={styles.main}>
+          <Card style={styles.containerCard}>
+            <Text style={styles.dayTitle}>{todayName}</Text>
             <View style={styles.divider} />
-            {routineDays.map((day) => (
-              <View key={day.weekday} style={styles.dayBlock}>
-                <Text style={styles.dayName}>{day.name}</Text>
-                {day.exercises.map((exercise, index) => (
-                  <Text key={`${day.weekday}-${index}`} style={styles.routineExercise} numberOfLines={1}>
-                    {exercise.name} · {exercise.targetSets} x {exercise.targetReps} · {exercise.targetWeightKg} kg
-                  </Text>
-                ))}
-              </View>
-            ))}
-          </Card>
-        ) : null}
 
-        {isReady && !loading && routineDays.length === 0 ? (
-          <EmptyState
-            title="Aún no hay rutina guardada"
-            message="Guarda tu rutina en la pestaña Rutinas y aparecerá aquí para entrenar."
-          />
-        ) : null}
+            <ScrollView style={styles.listArea} contentContainerStyle={styles.listContent} showsVerticalScrollIndicator={false}>
+              {!isReady || loading ? <LoadingState label="Cargando entrenamiento..." /> : null}
+              {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
-        {isReady && !loading && history.length > 0 ? (
-          <Text style={styles.historyTitle}>Sesiones</Text>
-        ) : null}
-
-        {history.map(({ workout, exercises }) => {
-          const setCount = exercises.reduce((total, exercise) => total + exercise.sets.length, 0);
-          const isActive = workout.endedAt === null;
-          return (
-            <Card key={workout.id} style={styles.workoutCard}>
-              <View style={styles.workoutHeader}>
-                <View style={styles.workoutDateGroup}>
-                  <Text style={styles.workoutDate}>{formatDate(workout.startedAt)}</Text>
-                  <Text style={styles.workoutSummary}>
-                    {exercises.length} {exercises.length === 1 ? 'ejercicio' : 'ejercicios'}
-                    {' · '}
-                    {setCount} {setCount === 1 ? 'serie' : 'series'}
+              {isReady && !loading && !error && !currentExercise ? (
+                <View style={styles.emptyWrap}>
+                  <Text style={styles.emptyTitle}>No hay ejercicios para hoy</Text>
+                  <Text style={styles.emptyText}>
+                    Configura la rutina de {todayName.toLowerCase()} en la pesta?a Rutinas.
                   </Text>
                 </View>
-                <View style={[styles.durationBadge, isActive && styles.activeBadge]}>
-                  <Text style={[styles.durationText, isActive && styles.activeText]}>
-                    {formatDuration(workout.startedAt, workout.endedAt)}
-                  </Text>
-                </View>
-              </View>
-              <View style={styles.divider} />
-              {exercises.map((exercise, index) => (
-                <View key={`${workout.id}-${index}`} style={styles.exerciseHistory}>
-                  <View style={styles.exerciseTitleRow}>
-                    <Text style={styles.exerciseName}>{exercise.name}</Text>
-                    <Text style={styles.exerciseSetCount}>
-                      {exercise.sets.length} {exercise.sets.length === 1 ? 'serie' : 'series'}
-                    </Text>
-                  </View>
-                  {exercise.sets.length > 0 ? (
-                    <Text style={styles.setSummary} numberOfLines={2}>
-                      {exercise.sets
-                        .map((set) => `${set.weightKg} kg x ${set.reps}`)
-                        .join('   ·   ')}
-                    </Text>
-                  ) : (
-                    <Text style={styles.setSummary}>Sin series registradas</Text>
-                  )}
-                </View>
-              ))}
-              {isActive ? (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() =>
-                    router.push({
-                      pathname: '/session/[workoutId]',
-                      params: { workoutId: workout.id },
-                    })
-                  }
-                  style={styles.resumeButton}
-                >
-                  <Text style={styles.resumeLabel}>Continuar sesión</Text>
-                </Pressable>
               ) : null}
-            </Card>
-          );
-        })}
+
+              {isReady && !loading && !error && currentExercise ? (
+                <View style={styles.exerciseBlock}>
+                  <View style={styles.exerciseHeader}>
+                    <Text style={styles.exerciseLabel}>EJERCICIO</Text>
+                    <Text style={styles.exerciseName} numberOfLines={2}>{currentExercise.exerciseName}</Text>
+                    <Text style={styles.exerciseMeta}>{currentExercise.muscle}</Text>
+                  </View>
+
+                  <View style={styles.indicatorsRow}>
+                    <View style={styles.indicatorCard}>
+                      <Text style={styles.indicatorLabel}>SERIE</Text>
+                      <Text style={styles.indicatorValue}>
+                        {setIndex + 1}
+                        <Text style={styles.indicatorValueMuted}>/{currentExercise.targetSets}</Text>
+                      </Text>
+                    </View>
+                    <View style={styles.indicatorCard}>
+                      <Text style={styles.indicatorLabel}>REPS</Text>
+                      <Text style={styles.indicatorValue}>{currentExercise.targetReps}</Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.weightCard}>
+                    <View style={styles.weightCardHeader}>
+                      <View style={styles.weightTextGroup}>
+                        <Text style={styles.weightLabel}>PESO</Text>
+                        <Text style={styles.weightValueHint}>Se guarda por serie</Text>
+                      </View>
+                      <View style={styles.weightInputWrap}>
+                        <TextInput
+                          accessibilityLabel="Peso de la serie"
+                          keyboardType="numeric"
+                          onChangeText={setWeightForCurrent}
+                          placeholder={String(currentExercise.targetWeightKg ?? 0)}
+                          placeholderTextColor={theme.colors.muted}
+                          style={styles.weightInput}
+                          value={currentWeight}
+                        />
+                        <Text style={styles.weightUnit}>kg</Text>
+                      </View>
+                    </View>
+                  </View>
+
+                  <Text style={styles.hintText}>{primaryHint}</Text>
+                </View>
+              ) : null}
+            </ScrollView>
+
+            <View style={styles.restSelectorWrap}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: showRestOptions }}
+                onPress={() => setShowRestOptions((v) => !v)}
+                style={styles.restSelectorHeader}
+              >
+                <View>
+                  <Text style={styles.restSelectorLabel}>DESCANSO</Text>
+                  <Text style={styles.restSelectorValue}>{restMinutes} min</Text>
+                </View>
+                <Text style={styles.restSelectorChevron}>{showRestOptions ? '?' : '?'}</Text>
+              </Pressable>
+              {showRestOptions ? (
+                <View style={styles.restOptionsRow}>
+                  {REST_OPTIONS.map((option) => {
+                    const selected = option === restMinutes;
+                    return (
+                      <Pressable
+                        key={option}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected }}
+                        onPress={() => {
+                          setRestMinutes(option);
+                          if (phase !== 'resting') {
+                            setRestRemaining(option * 60);
+                          }
+                          setShowRestOptions(false);
+                        }}
+                        style={[styles.restOption, selected && styles.restOptionSelected]}
+                      >
+                        <Text style={[styles.restOptionText, selected && styles.restOptionTextSelected]}>
+                          {option} min
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ) : null}
+            </View>
+
+            <View style={styles.actionsRow}>
+              <Pressable
+                accessibilityRole="button"
+                disabled={!currentExercise}
+                onPress={handlePrimaryPress}
+                style={({ pressed }) => [
+                  styles.actionButton,
+                  phase === 'resting' ? styles.restAction : styles.primaryAction,
+                  styles.actionFull,
+                  !currentExercise && styles.actionDisabled,
+                  pressed && currentExercise && styles.actionPressed,
+                ]}
+              >
+                <Text style={styles.primaryActionText}>{primaryLabel}</Text>
+              </Pressable>
+            </View>
+          </Card>
+        </View>
       </AppScreen>
       <BottomNavigation active="training" />
-    </>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  routineCard: {
-    gap: 14,
-    marginBottom: 14,
-    padding: 16,
-  },
-  routineHeader: {
-    alignItems: 'flex-start',
-    flexDirection: 'row',
-    gap: 8,
-    justifyContent: 'space-between',
-  },
-  sectionLabel: {
-    color: theme.colors.muted,
-    fontFamily: theme.fontFamily.medium,
-    fontSize: 11,
-    letterSpacing: 1.2,
-  },
-  dayBlock: {
-    gap: 4,
-  },
-  dayName: {
-    color: theme.colors.ink,
-    fontFamily: theme.fontFamily.semibold,
-    fontSize: 14,
-  },
-  routineExercise: {
-    color: theme.colors.muted,
-    fontFamily: theme.fontFamily.regular,
-    fontSize: 13,
-    lineHeight: 20,
-  },
-  historyTitle: {
-    color: theme.colors.ink,
-    fontFamily: theme.fontFamily.semibold,
-    fontSize: 18,
-    marginBottom: 10,
-    marginTop: 6,
-  },
-  workoutCard: {
-    gap: 14,
-    marginBottom: 14,
-    padding: 16,
-  },
-  workoutHeader: {
-    alignItems: 'flex-start',
-    flexDirection: 'row',
-    gap: 8,
-    justifyContent: 'space-between',
-  },
-  workoutDateGroup: {
+  root: {
     flex: 1,
-    gap: 5,
+    backgroundColor: theme.colors.background,
   },
-  workoutDate: {
+  screenContent: {
+    flex: 1,
+    paddingBottom: 0,
+  },
+  main: {
+    flex: 1,
+  },
+  containerCard: {
+    flex: 1,
+    width: '100%',
+    paddingHorizontal: theme.spacing.md,
+    paddingTop: theme.spacing.md,
+    paddingBottom: theme.spacing.sm,
+    marginBottom: 0,
+  },
+  dayTitle: {
     color: theme.colors.ink,
-    fontSize: 15,
-    fontWeight: '800',
-    textTransform: 'capitalize',
-  },
-  workoutSummary: {
-    color: theme.colors.muted,
-    fontSize: 12,
-    fontFamily: theme.fontFamily.regular,
-  },
-  durationBadge: {
-    backgroundColor: theme.colors.surfaceMuted,
-    borderRadius: theme.radius.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  durationText: {
-    color: theme.colors.muted,
-    fontSize: 11,
-    fontFamily: theme.fontFamily.regular,
-    fontWeight: '800',
-  },
-  activeBadge: {
-    backgroundColor: theme.colors.accent,
-  },
-  activeText: {
-    color: theme.colors.accentDark,
+    fontFamily: theme.fontFamily.semibold,
+    fontSize: theme.typography.sectionTitle,
+    lineHeight: 28,
+    textAlign: 'center',
+    marginBottom: theme.spacing.sm,
   },
   divider: {
-    backgroundColor: theme.colors.border,
-    height: StyleSheet.hairlineWidth,
+    backgroundColor: theme.colors.borderSubtle,
+    height: 1,
+    marginBottom: theme.spacing.md,
   },
-  exerciseHistory: {
-    gap: 5,
+  listArea: {
+    flex: 1,
   },
-  exerciseTitleRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  listContent: {
+    flexGrow: 1,
+    paddingBottom: theme.spacing.sm,
+  },
+  exerciseBlock: {
+    flex: 1,
+    gap: theme.spacing.md,
+    paddingTop: theme.spacing.xs,
+  },
+  exerciseHeader: {
+    gap: 6,
+    paddingBottom: theme.spacing.xs,
+  },
+  exerciseLabel: {
+    color: theme.colors.muted,
+    fontFamily: theme.fontFamily.medium,
+    fontSize: theme.typography.status,
+    letterSpacing: 1.5,
   },
   exerciseName: {
     color: theme.colors.ink,
+    fontFamily: theme.fontFamily.bold,
+    fontSize: 32,
+    lineHeight: 38,
+  },
+  exerciseMeta: {
+    color: theme.colors.muted,
+    fontFamily: theme.fontFamily.regular,
+    fontSize: theme.typography.secondary,
+    lineHeight: theme.typography.secondaryLineHeight,
+  },
+  indicatorsRow: {
+    flexDirection: 'row',
+    gap: theme.spacing.md,
+    marginTop: 76,
+  },
+  indicatorCard: {
     flex: 1,
-    fontSize: 13,
-    fontWeight: '800',
+    backgroundColor: theme.colors.background,
+    borderColor: theme.colors.borderSubtle,
+    borderRadius: theme.radius.card,
+    borderWidth: 1,
+    paddingVertical: theme.spacing.md,
+    paddingHorizontal: theme.spacing.sm,
+    minHeight: 88,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  exerciseSetCount: {
+  indicatorLabel: {
     color: theme.colors.muted,
+    fontFamily: theme.fontFamily.medium,
     fontSize: 11,
-    fontFamily: theme.fontFamily.regular,
+    letterSpacing: 1.1,
+    marginBottom: 8,
+    textAlign: 'center',
   },
-  setSummary: {
+  indicatorValue: {
+    color: theme.colors.ink,
+    fontFamily: theme.fontFamily.bold,
+    fontSize: 24,
+    lineHeight: 30,
+    textAlign: 'center',
+  },
+  indicatorValueMuted: {
     color: theme.colors.muted,
-    fontSize: 12,
-    fontFamily: theme.fontFamily.regular,
-    lineHeight: 18,
+    fontFamily: theme.fontFamily.medium,
+    fontSize: 16,
   },
-  resumeButton: {
-    alignSelf: 'flex-start',
-    backgroundColor: theme.colors.dark,
+  weightCard: {
+    backgroundColor: theme.colors.background,
+    borderColor: theme.colors.borderSubtle,
+    borderRadius: theme.radius.card,
+    borderWidth: 1,
+    paddingVertical: theme.spacing.md,
+    paddingHorizontal: theme.spacing.md,
+    minHeight: 88,
+    justifyContent: 'center',
+  },
+  weightCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: theme.spacing.md,
+  },
+  weightTextGroup: {
+    flex: 1,
+    gap: 4,
+    alignItems: 'flex-start',
+  },
+  weightLabel: {
+    color: theme.colors.muted,
+    fontFamily: theme.fontFamily.medium,
+    fontSize: 11,
+    letterSpacing: 1.1,
+  },
+  weightValueHint: {
+    color: theme.colors.ink,
+    fontFamily: theme.fontFamily.semibold,
+    fontSize: theme.typography.body,
+    lineHeight: 22,
+  },
+  weightInputWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: theme.colors.surface,
+    borderColor: theme.colors.border,
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: theme.spacing.sm,
+    minHeight: 52,
+    width: 132,
+  },
+  weightInput: {
+    flex: 1,
+    color: theme.colors.ink,
+    fontFamily: theme.fontFamily.semibold,
+    fontSize: 20,
+    paddingVertical: theme.spacing.xs,
+    paddingHorizontal: 0,
+    minWidth: 0,
+    textAlign: 'right',
+  },
+  weightUnit: {
+    color: theme.colors.muted,
+    fontFamily: theme.fontFamily.medium,
+    fontSize: theme.typography.secondary,
+    marginLeft: theme.spacing.xs,
+  },
+  hintText: {
+    color: theme.colors.muted,
+    fontFamily: theme.fontFamily.regular,
+    fontSize: theme.typography.secondary,
+    lineHeight: theme.typography.secondaryLineHeight,
+    marginTop: 'auto',
+    paddingTop: theme.spacing.sm,
+  },
+  restSelectorWrap: {
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.borderSubtle,
+    paddingTop: theme.spacing.sm,
+    marginTop: theme.spacing.sm,
+  },
+  restSelectorHeader: {
+    minHeight: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  restSelectorLabel: {
+    color: theme.colors.muted,
+    fontFamily: theme.fontFamily.medium,
+    fontSize: 11,
+    letterSpacing: 1.1,
+    marginBottom: 4,
+  },
+  restSelectorValue: {
+    color: theme.colors.ink,
+    fontFamily: theme.fontFamily.semibold,
+    fontSize: theme.typography.body,
+  },
+  restSelectorChevron: {
+    color: theme.colors.muted,
+    fontSize: 14,
+    fontFamily: theme.fontFamily.medium,
+  },
+  restOptionsRow: {
+    flexDirection: 'row',
+    gap: theme.spacing.sm,
+    marginTop: theme.spacing.sm,
+  },
+  restOption: {
+    flex: 1,
+    minHeight: 44,
     borderRadius: theme.radius.pill,
-    marginTop: 2,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: theme.colors.surface,
   },
-  resumeLabel: {
-    color: theme.colors.accent,
-    fontSize: 12,
+  restOptionSelected: {
+    borderColor: theme.colors.accent,
+    backgroundColor: theme.colors.darkMuted,
+  },
+  restOptionText: {
+    color: theme.colors.muted,
+    fontFamily: theme.fontFamily.medium,
+    fontSize: theme.typography.secondary,
+  },
+  restOptionTextSelected: {
+    color: theme.colors.ink,
+    fontFamily: theme.fontFamily.semibold,
+  },
+  emptyWrap: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: theme.spacing.md,
+    gap: theme.spacing.xs,
+    minHeight: 180,
+  },
+  emptyTitle: {
+    color: theme.colors.ink,
+    fontFamily: theme.fontFamily.semibold,
+    fontSize: theme.typography.body,
+    textAlign: 'center',
+  },
+  emptyText: {
+    color: theme.colors.muted,
     fontFamily: theme.fontFamily.regular,
-    fontWeight: '800',
+    fontSize: theme.typography.secondary,
+    lineHeight: theme.typography.secondaryLineHeight,
+    textAlign: 'center',
+  },
+  actionsRow: {
+    flexDirection: 'row',
+    gap: theme.spacing.sm,
+    marginTop: theme.spacing.sm,
+    paddingTop: theme.spacing.xs,
+  },
+  actionButton: {
+    alignItems: 'center',
+    borderRadius: theme.radius.button,
+    justifyContent: 'center',
+    minHeight: 56,
+    paddingHorizontal: theme.spacing.md,
+  },
+  actionFull: {
+    flex: 1,
+  },
+  primaryAction: {
+    backgroundColor: theme.colors.accent,
+  },
+  restAction: {
+    backgroundColor: theme.colors.darkMuted,
+    borderColor: theme.colors.border,
+    borderWidth: 1,
+  },
+  secondaryAction: {
+    backgroundColor: 'transparent',
+    borderColor: theme.colors.border,
+    borderWidth: 1,
+  },
+  primaryActionText: {
+    color: theme.colors.ink,
+    fontFamily: theme.fontFamily.semibold,
+    fontSize: theme.typography.body,
+    textAlign: 'center',
+  },
+  secondaryActionText: {
+    color: theme.colors.ink,
+    fontFamily: theme.fontFamily.semibold,
+    fontSize: theme.typography.secondary,
+    textAlign: 'center',
+  },
+  actionDisabled: {
+    opacity: 0.4,
+  },
+  actionPressed: {
+    opacity: 0.85,
   },
   errorText: {
     color: theme.colors.danger,
-    marginBottom: 15,
+    fontFamily: theme.fontFamily.regular,
+    fontSize: theme.typography.secondary,
+    paddingVertical: theme.spacing.md,
+    textAlign: 'center',
   },
 });
