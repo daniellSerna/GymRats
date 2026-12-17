@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+﻿import { createContext, useContext, useEffect, useState } from 'react';
 import type { PropsWithChildren } from 'react';
 import type { SQLiteDatabase } from '../db/database';
 import { openGymRatsDatabase } from '../db/database';
@@ -32,9 +32,11 @@ export function DatabaseProvider({ children }: PropsWithChildren) {
         if (active) {
           setDatabase(openedDatabase);
         }
-      } catch {
+      } catch (cause) {
         if (active) {
-          setError('No se pudo abrir la base de datos local.');
+          const message = cause instanceof Error ? cause.message : String(cause);
+          console.error('Database initialization failed:', cause);
+          setError(`No se pudo abrir la base de datos local. ${message}`);
         }
       }
     }

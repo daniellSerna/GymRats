@@ -74,3 +74,31 @@ No se ejecutaron builds, comandos ni pruebas de runtime: no existe `package.json
 - El contrato actual no asocia `Routine` a un día de la semana. DB debe proponer cómo persistir la asignación en Prisma y SQLite, incluyendo la política para varios planes en un día o un mismo plan reutilizado en varios días.
 - El autor decidió diseñar primero el front y conectar la persistencia después. Diseño implementa selector/catálogo con estado temporal en pantalla; DB debe definir el contrato antes de guardar o restaurar esas asignaciones.
 - La UI inicial vive en `mobile/components/RoutinePlanner.tsx` y `mobile/app/index.tsx`. El catálogo de ejercicios se lee del repositorio existente; las listas por día no se escriben en SQLite.
+
+## Entrega de Diseño: Registro y Rutinas (2026-12-16)
+
+- **Pantalla de Registro (`mobile/app/register.tsx`):** pantalla local sin barra de pestañas. Campos nombre (obligatorio, máx. 30), peso kg opcional (20-300) y altura cm opcional (100-250), teclado numérico para peso/altura. Validación inline en texto rojo bajo el campo; "Continuar" deshabilitado (opacidad 40 %) hasta que el nombre sea válido. Al continuar guarda el perfil local y navega a `/routine/new?onboarding=1`.
+- **Pantalla de Rutinas (`mobile/components/RoutineEditor.tsx`, usada por `mobile/app/index.tsx` y `mobile/app/routine/new.tsx`):** selector de 7 días (L, M, X, J, V, S, D) con selección múltiple (mínimo 1, máximo 7). Estado no seleccionado: grafito/borde acero/texto secundario; seleccionado: fondo rojo/texto blanco. Al quitar un día con ejercicios pide confirmación antes de vaciarlo. Selector horizontal de días elegidos para ver/editar ejercicios por día. Lista de ejercicios con separador fino, número de orden, nombre, resumen `series x reps · peso` e icono de opciones (reordenar subir/bajar y quitar). Tocar la fila abre panel inferior para editar series, repeticiones y peso objetivo (sin descanso). Añadir ejercicio abre panel con búsqueda y filtro por grupo muscular (chips) leyendo el catálogo por `exerciseRepository`. "Guardar rutina" activo solo si hay al menos 1 día y todos los días elegidos tienen al menos 1 ejercicio; días incompletos se marcan en discreto.
+- **Navegación de primer uso:** `mobile/app/index.tsx` comprueba perfil local; si no existe redirige a `/register`. Tras registro navega al editor de rutina (`/routine/new?onboarding=1`).
+- **Componentes/tokens:** se ajustó `mobile/components/ui.tsx` para alinear botón principal (alto 48, ancho completo) y secundario (alto 44, borde acero). Se añadieron tokens de apoyo en `mobile/components/theme.ts` (`overlay`, `overlaySoft`, dimensiones de input/fila/icono) sin cambiar la paleta.
+
+### Pendiente / notas para DB (no implementado por zona)
+
+- **Perfil local:** se guarda en almacenamiento local (`expo-sqlite/kv-store`) mediante `mobile/lib/profileRepository.ts` (nombre, peso, altura). No existe tabla/contrato de perfil en Prisma/SQLite; cuando DB defina el modelo, conectar esta pantalla al repositorio definitivo.
+- **Rutina por día (RoutineDay):** el diseño requiere asignación por día de semana. El esquema actual no modela `RoutineDay` ni targets por serie/reps/peso en la forma del flujo nuevo. Por eso el editor guarda un borrador local en `mobile/lib/routineDraftRepository.ts` (clave local) y **no persiste en SQLite**. DB debe definir contrato (RoutineDay, targetReps, targetWeightKg/objetivo, política de días) y exponer repositorios transaccionales; luego conectar `RoutineEditor.handleSave()` a una transacción real.
+- **Guardar rutina en transacción:** pendiente de conexión DB. El guardado actual del borrador es una escritura atómica de almacenamiento local; no reemplaza la transacción SQLite requerida por el contrato.
+- **`RoutinePlanner.tsx`:** queda el componente anterior en `mobile/components/` (sin uso por las rutas nuevas). No se eliminó para evitar borrar trabajo previo fuera de esta tarea.
+- **Reordenar por arrastre:** se implementó reordenar con menú (Subir/Bajar) y quitar desde el icono `≡`; el gesto de arrastrar queda como mejora si se confirma dependencia/UX.
+
+## Entrega de DB: catálogo inicial de ejercicios (2026-12-16)
+
+- **Semilla:** se usó `mobile/db/seed/exercises.seed.ts` como fuente (sin modificar IDs ni nombres). `CATALOG_VERSION = 1`, 100 ejercicios con `id`, `name`, `zone`, `muscle`.
+- **Contrato/Esquema:** se agregó `zone` y `muscle` a `Exercise` en SQLite (`mobile/db/schema.sql`) y Prisma (`api/prisma/schema.prisma`), más índice por `zone` y tabla `CatalogMeta` (`key`, `value`) para versión de catálogo. Se documentó en `docs/data-contract.md`.
+- **Migración Prisma:** `api/prisma/migrations/20261216000000_exercise_catalog/migration.sql`.
+- **Inicialización SQLite (`mobile/db/database.ts`):** asegura columnas `zone`/`muscle` para bases existentes, elimina los 8 ejercicios de ejemplo legacy solo si `isCustom = 0`, e inserta ejercicios faltantes por `id` (`INSERT OR IGNORE`) dentro de una transacción (`withTransactionAsync`). Guarda `CATALOG_VERSION` en `CatalogMeta`. Idempotente.
+- **Tipos/repositorio:** `mobile/db/types.ts` incluye `zone` y `muscle`. `mobile/db/repositories/exerciseRepository.ts` expone `listExercises()`, `listExercisesByZone(zone)`, `searchExercisesByName(query)`, además de `get/create/update/delete`.
+- **Pantallas:** no se tocaron pantallas. El editor de rutina sigue usando `listExercises()` y `muscleGroup` para mostrar/filtrar; la conexión a `zone`/búsqueda por repo queda lista para cuando Diseño lo integre.
+
+### Notas
+- `muscleGroup` se mantiene por compatibilidad y se rellena con `muscle` para la semilla.
+- No se migraron datos reales (no había requerimiento); solo se reemplazan los 8 ejemplos legacy.

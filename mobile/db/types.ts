@@ -1,6 +1,8 @@
-export interface Exercise {
+﻿export interface Exercise {
   id: string;
   name: string;
+  zone: string;
+  muscle: string;
   muscleGroup: string;
   isCustom: boolean;
   ownerId: string | null;

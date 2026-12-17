@@ -194,6 +194,7 @@ const styles = StyleSheet.create({
   workoutSummary: {
     color: theme.colors.muted,
     fontSize: 12,
+    fontFamily: theme.fontFamily.regular,
   },
   durationBadge: {
     backgroundColor: theme.colors.surfaceMuted,
@@ -204,6 +205,7 @@ const styles = StyleSheet.create({
   durationText: {
     color: theme.colors.muted,
     fontSize: 11,
+    fontFamily: theme.fontFamily.regular,
     fontWeight: '800',
   },
   activeBadge: {
@@ -233,10 +235,12 @@ const styles = StyleSheet.create({
   exerciseSetCount: {
     color: theme.colors.muted,
     fontSize: 11,
+    fontFamily: theme.fontFamily.regular,
   },
   setSummary: {
     color: theme.colors.muted,
     fontSize: 12,
+    fontFamily: theme.fontFamily.regular,
     lineHeight: 18,
   },
   resumeButton: {
@@ -250,6 +254,7 @@ const styles = StyleSheet.create({
   resumeLabel: {
     color: theme.colors.accent,
     fontSize: 12,
+    fontFamily: theme.fontFamily.regular,
     fontWeight: '800',
   },
   errorText: {

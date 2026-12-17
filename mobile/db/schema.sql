@@ -1,4 +1,4 @@
-PRAGMA foreign_keys = ON;
+﻿PRAGMA foreign_keys = ON;
 
 CREATE TABLE IF NOT EXISTS "User" (
   id TEXT PRIMARY KEY NOT NULL,
@@ -9,6 +9,8 @@ CREATE TABLE IF NOT EXISTS "User" (
 CREATE TABLE IF NOT EXISTS "Exercise" (
   id TEXT PRIMARY KEY NOT NULL,
   name TEXT NOT NULL,
+  zone TEXT NOT NULL DEFAULT '',
+  muscle TEXT NOT NULL DEFAULT '',
   muscleGroup TEXT NOT NULL,
   isCustom INTEGER NOT NULL DEFAULT 0 CHECK (isCustom IN (0, 1)),
   ownerId TEXT REFERENCES "User"(id) ON DELETE SET NULL,
@@ -60,7 +62,13 @@ CREATE TABLE IF NOT EXISTS "SetEntry" (
   UNIQUE (workoutExerciseId, setNumber)
 );
 
+CREATE TABLE IF NOT EXISTS "CatalogMeta" (
+  key TEXT PRIMARY KEY NOT NULL,
+  value TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS "Exercise_ownerId_idx" ON "Exercise"(ownerId);
+CREATE INDEX IF NOT EXISTS "Exercise_zone_idx" ON "Exercise"(zone);
 CREATE INDEX IF NOT EXISTS "Routine_userId_idx" ON "Routine"(userId);
 CREATE INDEX IF NOT EXISTS "RoutineExercise_routineId_order_idx" ON "RoutineExercise"(routineId, "order");
 CREATE INDEX IF NOT EXISTS "RoutineExercise_exerciseId_idx" ON "RoutineExercise"(exerciseId);
@@ -68,13 +76,3 @@ CREATE INDEX IF NOT EXISTS "Workout_userId_startedAt_idx" ON "Workout"(userId, s
 CREATE INDEX IF NOT EXISTS "WorkoutExercise_workoutId_order_idx" ON "WorkoutExercise"(workoutId, "order");
 CREATE INDEX IF NOT EXISTS "WorkoutExercise_exerciseId_idx" ON "WorkoutExercise"(exerciseId);
 CREATE INDEX IF NOT EXISTS "SetEntry_workoutExerciseId_completedAt_idx" ON "SetEntry"(workoutExerciseId, completedAt);
-
-INSERT OR IGNORE INTO "Exercise" (id, name, muscleGroup, isCustom, ownerId, updatedAt) VALUES
-  ('00000000-0000-4000-8000-000000000001', 'Press de banca', 'Pecho', 0, NULL, '2026-12-13T00:00:00.000Z'),
-  ('00000000-0000-4000-8000-000000000002', 'Sentadilla con barra', 'Piernas', 0, NULL, '2026-12-13T00:00:00.000Z'),
-  ('00000000-0000-4000-8000-000000000003', 'Peso muerto', 'Espalda', 0, NULL, '2026-12-13T00:00:00.000Z'),
-  ('00000000-0000-4000-8000-000000000004', 'Press militar', 'Hombros', 0, NULL, '2026-12-13T00:00:00.000Z'),
-  ('00000000-0000-4000-8000-000000000005', 'Remo con barra', 'Espalda', 0, NULL, '2026-12-13T00:00:00.000Z'),
-  ('00000000-0000-4000-8000-000000000006', 'Curl de bíceps', 'Brazos', 0, NULL, '2026-12-13T00:00:00.000Z'),
-  ('00000000-0000-4000-8000-000000000007', 'Extensión de tríceps en polea', 'Brazos', 0, NULL, '2026-12-13T00:00:00.000Z'),
-  ('00000000-0000-4000-8000-000000000008', 'Elevación lateral', 'Hombros', 0, NULL, '2026-12-13T00:00:00.000Z');

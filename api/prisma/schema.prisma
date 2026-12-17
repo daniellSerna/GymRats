@@ -1,4 +1,4 @@
-generator client {
+﻿generator client {
   provider = "prisma-client-js"
 }
 
@@ -8,26 +8,29 @@ datasource db {
 }
 
 model User {
-  id            String     @id @default(cuid())
-  email         String     @unique
-  workouts      Workout[]
-  routines      Routine[]
+  id              String     @id @default(cuid())
+  email           String     @unique
+  workouts        Workout[]
+  routines        Routine[]
   customExercises Exercise[] @relation("ExerciseOwner")
-  updatedAt     DateTime   @default(now()) @updatedAt
+  updatedAt       DateTime   @default(now()) @updatedAt
 }
 
 model Exercise {
-  id          String             @id @default(cuid())
+  id          String            @id @default(cuid())
   name        String
+  zone        String            @default("")
+  muscle      String            @default("")
   muscleGroup String
-  isCustom    Boolean            @default(false)
+  isCustom    Boolean           @default(false)
   ownerId     String?
-  owner       User?              @relation("ExerciseOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  owner       User?             @relation("ExerciseOwner", fields: [ownerId], references: [id], onDelete: SetNull)
   routineUses RoutineExercise[]
   workoutUses WorkoutExercise[]
-  updatedAt   DateTime           @default(now()) @updatedAt
+  updatedAt   DateTime          @default(now()) @updatedAt
 
   @@index([ownerId])
+  @@index([zone])
 }
 
 model Routine {

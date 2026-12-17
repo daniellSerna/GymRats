@@ -2,28 +2,30 @@
 
 Fuente: mockup de 6 pantallas (splash, inicio, ejercicio, rutinas, progreso, perfil) y paleta definida por el autor. Este documento es la referencia visual para el agente de **Diseño**. Los textos, nombres y cifras del mockup son **datos de ejemplo**: nunca se escriben a mano en componentes; todo sale de los repositorios.
 
-Dirección visual: **oscura, seria, limpia y cómoda**. Fondo casi negro, superficies grafito, un único color de acento (rojo) reservado para lo importante: la acción principal, el estado activo y el progreso. La app se usa entre series, con prisa, a veces con una sola mano; por eso manda la comodidad sobre la espectacularidad.
+**Precedencia:** en lo visual manda este documento. En **flujo y comportamiento** (registro, rutinas, entrenamiento, descanso, pestañas, contenido del Inicio) manda `docs/app-flow.md`.
+
+Dirección visual: **moderna, oscura, sobria y cómoda**. Fondo casi negro, superficies grafito redondeadas, un único color de acento (rojo) reservado para lo importante, tipografía amable y legible, y movimiento con propósito. La app se usa entre series, con prisa y a veces con una sola mano: la comodidad manda sobre la espectacularidad.
 
 ---
 
 ## Principios de diseño (mandan sobre cualquier detalle de este documento)
 
-**Concepto: "sobrio y funcional".** Una app que se siente como una herramienta de precisión: calmada, ordenada y sin ruido. Si algo compite por la atención sin ayudar a registrar una serie, sobra.
+**Concepto: "moderno, sobrio y cómodo".** Serio y limpio, pero con vida: tipografía relajada, esquinas redondeadas, contenido agrupado y animaciones suaves que confirman lo que el usuario hace. Si algo compite por la atención sin ayudar a registrar una serie, sobra.
 
-1. **Calma visual.** Solo tres niveles tonales (`black`, `graphite`, `steel`). El rojo ocupa muy poco de la pantalla (referencia: menos del 10 % de lo visible). Si todo destaca, nada destaca.
+1. **Calma visual.** Solo tres niveles tonales (`black`, `graphite`, `steel`). El rojo ocupa poco de la pantalla (referencia: menos del 10 % de lo visible). Si todo destaca, nada destaca.
 2. **Una acción principal por pantalla.** Un único botón rojo; lo demás es secundario y discreto.
 3. **Jerarquía por tamaño, peso y opacidad, no por color.** Lo importante es más grande o más blanco; lo secundario, más tenue.
-4. **Aire, pero sin desperdicio.** Espacios generosos entre grupos, compactos dentro de ellos. Listas con separadores finos en lugar de tarjetas por fila.
-5. **Plano y sin adornos.** Sin sombras, sin degradados, sin brillos ni efectos neón, sin bordes gruesos. Los límites se marcan con una línea de 1 px en `steel` o con cambio de tono.
-6. **Iconos de línea.** Trazo uniforme (1.5–2 px), tamaño 22–24, en `white` o `white` tenue. Solo el icono activo lleva `red`.
-7. **Botones de tamaño medio.** Ni enormes ni diminutos (medidas exactas en §1). El ancho completo se reserva para la acción principal; el resto de botones miden lo que su contenido.
-8. **Comodidad ante todo.**
-   - Los controles que se tocan durante la sesión viven en la **mitad inferior** de la pantalla, al alcance del pulgar.
-   - Se puede registrar una serie con **una sola mano**.
-   - Nada importante depende solo del color: el estado "completada" lleva check además del rojo.
-   - Texto de cuerpo ≥ 16, secundario ≥ 13. Contraste alto en todo lo que se lee con prisa.
-9. **Movimiento mínimo.** Transiciones de 150–200 ms con suavizado de salida. Sin animaciones decorativas. El feedback es una vibración corta y un cambio de estado claro, no un espectáculo.
-10. **Tono de los textos.** Corto, directo y en español neutro. Sin signos de exclamación, sin emojis, sin frases motivacionales.
+4. **Compacto pero respirable.** Sin vacíos grandes: el contenido se agrupa en tarjetas y lo útil se ve sin hacer scroll en las pantallas principales. Espacio de 24 entre secciones, 12 entre tarjetas.
+5. **Superficies redondeadas y por capas.** Negro → grafito → acero, con esquinas de 12–16. Sin sombras, sin neón, sin degradados llamativos. La modernidad viene de la forma, la tipografía y el movimiento, no de efectos.
+6. **Iconos de línea redondeados.** Trazo uniforme (1.75–2 px), tamaño 24, en `white` o `white` tenue. Solo el icono activo lleva `red`.
+7. **Botones de tamaño medio.** Ni enormes ni diminutos (medidas en §1). El ancho completo se reserva para la acción principal.
+8. **Legibilidad y comodidad ante todo.**
+   - Controles de la sesión en la **mitad inferior**, al alcance del pulgar; una serie se registra con **una sola mano**.
+   - Nada importante depende solo del color: "completada" lleva check además del rojo.
+   - Texto de cuerpo **≥ 17**, secundario **≥ 15**, mínimo absoluto **13**. Contraste alto en lo que se lee con prisa.
+   - Se respeta el tamaño de fuente del sistema, con un tope de 1.3× para no romper el diseño.
+9. **Movimiento con propósito.** Cada animación confirma una acción o guía la vista (ver §3). Suave, corta, sin rebotes exagerados y nunca decorativa ni bloqueante.
+10. **Tono de los textos.** Cercano y relajado, pero corto y directo, en español neutro. Sin signos de exclamación, sin emojis, sin frases motivacionales.
 11. **Fotografía discreta.** En blanco y negro y desaturada. Si lleva texto encima, con un velo oscuro que garantice la lectura.
 12. **Ante la duda, menos.** Si dos soluciones sirven, se elige la que tiene menos elementos en pantalla.
 
@@ -31,7 +33,7 @@ Dirección visual: **oscura, seria, limpia y cómoda**. Fondo casi negro, superf
 
 ## 1. Tokens de diseño
 
-Se centralizan en `mobile/components/theme.ts`. **Prohibido escribir colores o tamaños sueltos en las pantallas.**
+Se centralizan en `mobile/components/theme.ts`. **Prohibido escribir colores, tamaños o duraciones sueltos en las pantallas.**
 
 ### Colores
 
@@ -39,170 +41,224 @@ Se centralizan en `mobile/components/theme.ts`. **Prohibido escribir colores o t
 |---|---|---|
 | `black` | `#090909` | Fondo de todas las pantallas |
 | `graphite` | `#191919` | Superficies: tarjetas, avatar, barra de pestañas, filtros inactivos |
-| `steel` | `#343434` | Separadores, bordes, campos editables, pestaña seleccionada del selector |
+| `steel` | `#343434` | Separadores, bordes, campos editables, pestaña seleccionada del selector, estado presionado de superficies |
 | `white` | `#F2F2F2` | Texto principal e iconos |
 | `red` | `#DC3545` | Acento: botón principal, pestaña activa, checks, gráfica, interruptor activo |
 
 Reglas de uso:
-- **Texto secundario** (subtítulos, "6 ejercicios · 60 min", etiquetas de columnas): `white` al 60–65 % de opacidad. No se añade un gris nuevo a la paleta.
-- **Rojo solo como acento.** No usarlo como fondo de pantalla ni de tarjetas. Máximo un botón rojo principal por pantalla.
-- Texto blanco sobre rojo solo en negrita o tamaño grande (el contraste es justo).
-- Estados deshabilitados: el elemento al 40 % de opacidad.
+- **Texto secundario:** `white` al 65 % de opacidad. No se añade un gris nuevo a la paleta.
+- **Bordes sutiles:** 1 px de `steel` (al 60 % de opacidad cuando rodean una tarjeta).
+- **Rojo solo como acento.** No como fondo de pantalla ni de tarjetas. Máximo un botón rojo principal por pantalla.
+- Texto blanco sobre rojo solo en semibold o tamaño grande (el contraste es justo).
+- Deshabilitado: el elemento al 40 % de opacidad.
 
 ### Tipografía
 
-- Sans-serif geométrica o la del sistema; una sola familia en toda la app.
-- Valores aproximados leídos del mockup (ajustar al implementar):
+- **Familia: DM Sans** (moderna, redondeada y relajada), una sola en toda la app. Se carga con `expo-font` y el paquete `@expo-google-fonts/dm-sans` (verificar el nombre al instalar). Pesos a usar: Regular 400, Medium 500, Semibold 600, Bold 700.
+- Mientras la fuente carga, se mantiene el splash; no se muestra texto con la fuente del sistema y luego se cambia.
+- **Cifras tabulares** (`fontVariant: ['tabular-nums']`) en cronómetro, peso y repeticiones, para que no "bailen". Si DM Sans no las soporta, usar Inter solo para esas cifras.
 
-| Rol | Tamaño | Peso |
-|---|---|---|
-| Título de pantalla ("Rutinas", "Progreso") | 26–28 | Bold |
-| Título de tarjeta / ejercicio | 22–24 | Bold |
-| Subtítulo de sección ("Hoy", "Esta semana") | 17–18 | Semibold |
-| Cuerpo y filas de lista | 16 | Regular / Medium |
-| Etiquetas secundarias | 13–14 | Regular, 60–65 % de opacidad |
-| Cronómetro de descanso | 36–40 | Bold, cifras tabulares |
+| Rol | Tamaño | Peso | Interlineado |
+|---|---|---|---|
+| Título de pantalla ("Rutinas", "Progreso") | 30 | Bold | 36 |
+| Título de tarjeta / ejercicio | 24 | Bold | 30 |
+| Subtítulo de sección ("Hoy", "Esta semana") | 19 | Semibold | 26 |
+| Cuerpo y filas de lista | 17 | Regular / Medium | 24 |
+| Texto de botón y de campo | 17 | Semibold / Regular | 24 |
+| Cifras de peso y repeticiones en series | 19 | Semibold | 24 |
+| Texto secundario | 15 | Regular, 65 % de opacidad | 20 |
+| Etiquetas de pestañas y ayudas mínimas | 13 | Medium | 16 |
+| Cronómetro de descanso | 44 | Bold, cifras tabulares | 48 |
 
 ### Espaciado y forma
 
-- Margen horizontal de pantalla: **20**. Escala de espaciado: 4, 8, 12, 16, 20, 24, 32.
-- Radios: botones y campos **8–10**, tarjetas con imagen **12–16**, avatares y chips circulares **999**.
-- Separadores de lista: línea de 1 px en `steel`, sin tarjetas por fila.
+- **Margen horizontal de pantalla: 16.** Escala: 4, 8, 12, 16, 20, 24.
+- Entre secciones: **24**. Entre tarjetas: **12**. Relleno interno de tarjeta: **16**.
+- Filas de lista: alto mínimo **56**, con relleno vertical de 12.
+- Radios: botones y campos **12**, tarjetas **16**, panel inferior (esquinas superiores) **20**, chips y avatares **999**.
 - Área táctil mínima: **44 × 44** para cualquier elemento interactivo.
 
 ### Botones (tamaño medio, nunca exagerado)
 
 | Tipo | Alto | Ancho | Estilo |
 |---|---|---|---|
-| Principal (`PrimaryButton`) | **48** (máximo 52, solo en la sesión activa) | Completo, dentro del margen de 20 | Fondo `red`, texto `white` semibold 16, radio 10 |
-| Secundario | **44** | Según contenido | Sin relleno, borde 1 px `steel`, texto `white` |
+| Principal (`PrimaryButton`) | **48** (máximo 52, solo en la sesión activa) | Completo, dentro del margen de 16 | Fondo `red`, texto `white` semibold 17, radio 12 |
+| Secundario | **44** | Según contenido | Sin relleno, borde 1 px `steel`, texto `white` semibold 17, radio 12 |
 | De texto / enlace | 44 de área táctil | Según contenido | Solo texto `white` o `red` |
-| Icono (atrás, +, ajustes) | 44 × 44 de área táctil | 44 | Icono de 22–24, sin fondo |
+| Icono (atrás, +, ajustes) | 44 × 44 de área táctil | 44 | Icono de 24, sin fondo |
 
-Reglas: máximo un botón principal por pantalla; separación mínima de 12 entre botones; los botones no crecen con el contenido ni se estiran en pantallas grandes.
+Reglas: máximo un botón principal por pantalla; separación mínima de 12 entre botones; no crecen con el contenido ni se estiran en pantallas grandes.
 
 ### Imágenes
 
-Las fotos en blanco y negro del mockup (disco de pesas, press de banca) son **ilustrativas**. No se incluyen hasta tener imágenes propias o con licencia. Mientras tanto, se usa un marcador de posición en `graphite` con el icono del ejercicio.
+Las fotos en blanco y negro del mockup son **ilustrativas**. No se incluyen hasta tener imágenes propias o con licencia. Mientras tanto, un marcador de posición en `graphite` con el icono del ejercicio.
 
 ---
 
 ## 2. Componentes compartidos (`mobile/components/`)
 
+Todos usan `Pressable` con los estados de §3 y los tokens de §1.
+
 | Componente | Descripción |
 |---|---|
-| `Screen` | Fondo `black`, margen de 20, respeta zonas seguras |
-| `PrimaryButton` | Fondo `red`, texto `white` semibold, ancho completo, alto 48 (máx. 52), radio 10 |
+| `Screen` | Fondo `black`, margen de 16, respeta zonas seguras |
+| `Card` | Fondo `graphite`, radio 16, relleno 16, borde 1 px `steel` al 60 % |
+| `PrimaryButton` | Fondo `red`, texto `white` semibold 17, ancho completo, alto 48 (máx. 52), radio 12 |
 | `SecondaryButton` | Borde 1 px `steel`, sin relleno, alto 44, ancho según contenido |
-| `TabBar` | 4 pestañas: Inicio, Rutinas, Progreso, Perfil. Fondo `graphite`, icono + etiqueta; activa en `red`, inactiva en `white` al 60 % |
+| `TabBar` | 5 pestañas (ver §5). Fondo `graphite`, icono 24 + etiqueta 13; activa en `red`, inactiva en `white` al 65 % |
 | `Avatar` | Círculo `graphite` con iniciales en `white` |
-| `ListRow` | Título + subtítulo secundario + chevron a la derecha, separador `steel` |
+| `ListGroup` | `Card` que agrupa varias filas con separadores internos de 1 px `steel` (al 60 %). Sustituye a las filas sueltas |
+| `ListRow` | Fila dentro de un `ListGroup`: título + subtítulo secundario + chevron, alto mínimo 56 |
 | `HeroCard` | Imagen con título, metadatos y botón principal debajo |
 | `WeekStrip` | 7 días (L M X J V S D): check `red` si hubo sesión, círculo vacío en `steel` si no |
-| `SetRow` | Checkbox + n.º de serie + kg + reps (ver §3.3) |
-| `RestTimer` | Icono de cronómetro, etiqueta "Descanso" y cifra grande a la derecha |
-| `SegmentedControl` | Opciones en fila; la seleccionada con fondo `steel` y forma de píldora |
+| `SetRow` | Checkbox + n.º de serie + kg + reps (ver §4.3) |
+| `RestTimer` | Icono de cronómetro, etiqueta "Descanso" y cifra grande; comportamiento según `docs/app-flow.md` |
+| `SegmentedControl` | Opciones en fila; la seleccionada con fondo `steel`, forma de píldora y un indicador que se desliza |
 | `LineChart` | Línea y puntos `red`, cuadrícula en `steel`, ejes en texto secundario |
 | `SettingsRow` | Icono + etiqueta + valor o interruptor; chevron si navega |
+| `BottomSheet` | Panel inferior con esquinas superiores de 20, fondo `graphite`, asa y fondo atenuado detrás |
 
 ---
 
-## 3. Pantallas
+## 3. Movimiento y estados
 
-### 3.1 Splash
+### Estados de interacción
+
+En móvil **no existe el "hover"** (no hay cursor). Su equivalente táctil es el estado **presionado**, y se aplica a todo elemento interactivo. Si algún día la app se ve en web o con ratón, el hover reutiliza el estilo de presionado, sin la escala.
+
+| Estado | Apariencia |
+|---|---|
+| Reposo | El estilo normal del componente |
+| Presionado (y hover en web) | Escala 0.97 en 100 ms. Superficies: el fondo sube un nivel (`graphite` → `steel`). Botón rojo: opacidad 88 % |
+| Enfocado (teclado, campos) | Borde de 1.5 px `red` |
+| Seleccionado | Fondo `red` con texto `white` (días, interruptores) o fondo `steel` (selector segmentado) |
+| Deshabilitado | 40 % de opacidad, sin respuesta al toque |
+
+Además, vibración corta (háptico ligero) al marcar series, iniciar el descanso y confirmar acciones importantes.
+
+### Animaciones
+
+Se implementan con **`react-native-reanimated`** (corre en el hilo de interfaz, sin trabarse). Duraciones y curvas son tokens en `theme.ts`.
+
+| Dónde | Animación | Duración |
+|---|---|---|
+| Todo elemento tocable | Escala y cambio de fondo al presionar | 100–120 ms |
+| Cambio de pantalla | Deslizamiento horizontal nativo (apilado) o desvanecimiento (entre pestañas) | 200–250 ms |
+| Barra de pestañas | El icono activo escala 1 → 1.08 y pasa a rojo | 180 ms |
+| Marcar una serie | El check aparece con un pequeño "pop" (1 → 1.15 → 1), la fila cambia de fondo con fade y hay vibración | 220 ms |
+| Cronómetro | Sin saltos (cifras tabulares). Al llegar al objetivo, un pulso suave de rojo (2 veces) y vibración | 600 ms |
+| Panel inferior | Entrada suave con resorte amortiguado, fondo atenuado con fade | 250–300 ms |
+| Listas al entrar a la pantalla | Aparición escalonada (desvanecer + subir 8 px), máximo 8 elementos, 30 ms entre uno y otro; solo la primera vez | 200 ms c/u |
+| Reordenar con arrastre | El elemento se eleva (escala 1.02) y los demás se desplazan con animación | 150 ms |
+| Botones de día (L–D) | El relleno rojo entra con transición | 150 ms |
+| Selector segmentado e interruptores | El indicador se desliza | 180 ms |
+| Gráfica de progreso | La línea se dibuja de izquierda a derecha al abrir, una sola vez | 600 ms |
+| Splash | Desvanecimiento del logo | 400 ms |
+
+Reglas:
+- Curva de salida suave (ease-out). Resortes con amortiguación alta: nada de rebotes exagerados.
+- **Ninguna animación bloquea la interacción** ni retrasa guardar una serie.
+- No animar mientras el usuario escribe en un campo numérico.
+- Respetar el ajuste del sistema **"reducir movimiento"**: en ese caso, se reemplazan por desvanecimientos simples o cambios instantáneos (`useReducedMotion` de Reanimated).
+- Si una animación baja de 60 fps en un dispositivo modesto, se simplifica o se quita.
+
+---
+
+## 4. Pantallas
+
+### 4.1 Splash
 - Fondo `black`. Logo (rata musculosa con mancuerna) centrado, y bajo él el texto **GymRats** en blanco con el punto final en `red`.
-- Solo se muestra mientras se inicializa SQLite y se cargan los datos. Sin animaciones largas.
+- Solo se muestra mientras se inicializa SQLite, se carga la fuente y se leen los datos.
 
-### 3.2 Inicio (pestaña Inicio)
-De arriba abajo:
-1. Saludo "Hola, {nombre}" a la izquierda y `Avatar` con iniciales a la derecha.
-2. **Hoy:** `HeroCard` con la rutina sugerida: nombre ("Push Day"), "{n} ejercicios · {min} min" y `PrimaryButton` "Empezar rutina".
-3. **Esta semana:** `WeekStrip` calculado a partir de las fechas de inicio de las sesiones.
-4. **Actividad reciente:** `ListRow` con la última sesión ("Pull Day", "Ayer · 60 min"). Al tocarla abre su detalle.
+### 4.2 Inicio (pestaña Inicio)
+De arriba abajo, en tarjetas:
+1. Saludo "Hola, {nombre}" y `Avatar` con iniciales a la derecha.
+2. **Hoy:** `HeroCard` con la rutina del día ("{n} ejercicios") y `PrimaryButton` "Empezar rutina". Si ya la hizo, muestra "Hecha" y debajo la próxima; si hoy no toca, "Hoy descansas" y la próxima.
+3. **Esta semana:** `WeekStrip` calculado a partir de las fechas de las sesiones.
+4. **Mis rutinas:** acceso rápido a las rutinas que tiene.
+5. **Historial:** `ListGroup` con las sesiones recientes ("Pull Day", "Ayer · 60 min"); al tocar una se abre su detalle.
 
-Estados: sin rutinas creadas → la tarjeta "Hoy" invita a crear la primera rutina. Sin sesiones → la sección de actividad reciente se oculta.
+Estados: sin rutinas → la tarjeta "Hoy" invita a crear la primera. Sin sesiones → el historial se oculta.
 
-### 3.3 Ejercicio / sesión activa (la pantalla más importante)
+### 4.3 Ejercicio / sesión activa (la pantalla más importante)
 Sin barra de pestañas. Flecha atrás a la izquierda, título (nombre del ejercicio) y subtítulo (grupo muscular) centrados.
 
 De arriba abajo:
 1. Imagen del ejercicio (opcional; marcador de posición si no hay).
-2. **Tabla de series.** Encabezados: Serie, kg, Reps (texto secundario). Una `SetRow` por serie planificada:
+2. **Tabla de series** dentro de una `Card`. Encabezados: Serie, kg, Reps (texto secundario). Una `SetRow` por serie planificada, siempre visibles el peso y las series:
    - **Completada:** checkbox relleno en `red` con check blanco.
    - **Pendiente:** checkbox vacío con borde `steel`.
-   - **Serie actual:** los campos kg y reps se muestran como campos editables con fondo `steel`.
-3. **Descanso:** `RestTimer` con la cifra en formato `mm:ss`.
-4. `PrimaryButton` **"Completar serie"** fijo en la parte inferior.
+   - **Serie actual:** kg y reps como campos editables con fondo `steel`.
+3. **Descanso:** `RestTimer` con la cifra en `mm:ss`.
+4. `PrimaryButton` **"Terminar serie"** fijo en la parte inferior.
 
-Comportamiento:
-- Peso y reps vienen **precargados** (última sesión de ese ejercicio, o los valores de la rutina si no hay historial). El usuario solo ajusta lo que cambió.
-- **"Completar serie"** marca la serie actual y pasa a la siguiente. El checkbox de cada fila permite marcar o desmarcar manualmente cualquier serie.
-- Al completar una serie: vibración corta, se guarda al instante en SQLite y **arranca el descanso**.
+Comportamiento (el detalle completo está en `docs/app-flow.md`):
+- Peso y reps vienen **precargados** (última sesión de ese ejercicio, o los valores de la rutina si no hay historial).
+- Al terminar una serie se guarda al instante y aparecen dos opciones: **Iniciar descanso** u **Omitir**. El descanso nunca bloquea el avance.
+- Si inicia el descanso: cronómetro desde **00:00** contando hacia arriba, con una flecha para elegir el objetivo (1 a 5 min como máximo); al llegar al objetivo, vibración y aviso, y sigue contando.
 - Meta: registrar una serie en **menos de 5 segundos** y con una sola mano. Editar kg o reps abre el teclado numérico sin pasos intermedios.
 - Mantener la pantalla encendida durante la sesión.
-- El descanso se muestra como cuenta atrás desde el descanso configurado de la rutina o del perfil (en el mockup, 60 s). Lo que se guarda en `SetEntry.restSecs` es el **tiempo real transcurrido**, calculado con las marcas de tiempo de las series, para que sobreviva si se cierra la app.
-- Al terminar la cuenta atrás: vibración y aviso. El cronómetro puede seguir contando para registrar el descanso real.
 
-Estados: serie vacía en un ejercicio nuevo (valores en 0 hasta que el usuario los ponga), sesión reanudada (se restauran series, marcas y descanso desde la base de datos).
+Estados: sesión reanudada (se restauran series, marcas y descanso desde la base de datos).
 
-### 3.4 Rutinas (pestaña Rutinas)
+### 4.4 Rutinas (pestaña Rutinas)
 - Título "Rutinas" y botón **+** a la derecha para crear una.
-- Lista numerada de `ListRow`: nombre ("Push Day") y, debajo, los grupos musculares que trabaja ("Pecho, Hombro, Tríceps"). Los grupos se **derivan** de los ejercicios de la rutina, no se escriben a mano.
-- Tocar una rutina abre su detalle y desde ahí se puede iniciar.
+- `ListGroup` de rutinas: nombre y, debajo, los grupos musculares que trabaja, **derivados** de sus ejercicios.
+- Tocar una rutina abre su detalle y desde ahí se puede editar.
 - Estado vacío: texto breve y botón para crear la primera rutina.
 
-### 3.5 Progreso (pestaña Progreso)
+### 4.5 Progreso (pestaña Progreso)
 - `SegmentedControl` con **Peso**, **Volumen** y **Récords**.
-- Encabezado del ejercicio elegido ("Press de banca") y su valor actual a la derecha ("100 kg").
-- `LineChart` con la evolución en el tiempo.
-- Sección **Récords personales:** filas con ejercicio y marca máxima.
-- Aclaración: "Peso" aquí significa la **carga levantada** en el ejercicio, no el peso corporal. Confirmar con el autor antes de construirlo.
+- Encabezado del ejercicio elegido y su valor actual a la derecha.
+- `LineChart` con la evolución en el tiempo, dentro de una `Card`.
+- Sección **Récords personales:** `ListGroup` con ejercicio y marca máxima.
+- "Peso" aquí significa la **carga levantada**, no el peso corporal. Confirmar con el autor antes de construirlo.
 
-### 3.6 Perfil (pestaña Perfil)
+### 4.6 Perfil (pestaña Perfil)
 - Título "Perfil" y engranaje a la derecha.
-- `Avatar` grande, nombre y subtítulo ("Usuario de GymRats").
-- **Mi información:** peso, altura y edad. La edad se **calcula** desde la fecha de nacimiento, no se guarda como número.
-- **Ajustes:** notificaciones (interruptor `red`), descanso predeterminado (valor en segundos, navega) y tema (Oscuro, navega).
+- `Avatar` grande, nombre y subtítulo.
+- **Mi información:** nombre, peso y altura (perfil local, sin cuenta).
+- **Ajustes:** notificaciones (interruptor `red`) y tema (Oscuro, navega).
 
 ---
 
-## 4. Navegación
+## 5. Navegación
 
-- Pestañas inferiores: **Inicio, Rutinas, Progreso, Perfil**, visibles en las cuatro pantallas principales.
+- Cinco pestañas inferiores: **Inicio, Rutinas, Entrenamiento, Progreso, Perfil.**
 - La sesión activa y el detalle de rutina se apilan encima de las pestañas, sin barra inferior.
-- Expo Router: las rutas ya existentes (`mobile/app/`) se reorganizan con un grupo de pestañas; no se rehace la lógica de datos.
+- Expo Router: las rutas existentes (`mobile/app/`) se reorganizan con un grupo de pestañas; no se rehace la lógica de datos.
 
 ---
 
-## 5. Lo que el mockup no cubre (pendiente de diseñar)
+## 6. Lo que el mockup no cubre (pendiente de diseñar)
 
-El agente debe seguir el mismo sistema visual y **documentar sus decisiones en `docs/handoff.md`**:
-- **Editor de rutina:** crear, nombrar, elegir ejercicios con filtro por grupo muscular, ordenar (arrastrar), series y descanso por ejercicio.
-- **Cómo pasar de un ejercicio al siguiente** dentro de una sesión (el mockup muestra un ejercicio por pantalla).
+El agente sigue el mismo sistema visual y **documenta sus decisiones en `docs/handoff.md`**:
+- **Editor de rutina:** días, ejercicios por día con filtro por grupo muscular, ordenar (arrastrar), series, repeticiones y peso por ejercicio. El descanso no va aquí.
+- **Cómo pasar de un ejercicio al siguiente** dentro de una sesión.
 - **Añadir o quitar series** y añadir ejercicios a una sesión en curso.
 - **Terminar sesión** (resumen y confirmación).
 - **Detalle de una sesión pasada.**
 - Estados vacíos, de carga y de error.
-- Cómo se elige la rutina sugerida de "Hoy".
 
 ---
 
-## 6. Relación con el modelo de datos
+## 7. Relación con el modelo de datos
 
-- **Series planificadas:** la pantalla de ejercicio asume que las series existen desde que empieza la sesión y se marcan como completadas (`isCompleted`, `completedAt`).
-- **Inicio:** "Esta semana" y "Actividad reciente" se calculan desde `Workout.startedAt`, sin tablas nuevas.
-- **Perfil:** nombre, altura y fecha de nacimiento requieren campos nuevos en el usuario local. Peso corporal y medidas pertenecen al seguimiento físico, que aún no existe en el esquema.
-- **Progreso:** récords, volumen y evolución de carga se derivan de `SetEntry`; no necesitan tablas propias.
+- **Series planificadas:** existen desde que empieza la sesión y se marcan como completadas (`isCompleted`, `completedAt`).
+- **Inicio:** "Esta semana" y el historial se calculan desde `Workout.startedAt`, sin tablas nuevas.
+- **Perfil:** nombre, peso y altura en el usuario local.
+- **Progreso:** récords, volumen y evolución de carga se derivan de `SetEntry`.
 
 ---
 
-## 7. Reglas para el agente de Diseño
+## 8. Reglas para el agente de Diseño
 
 - Leer primero los **Principios de diseño**: si una decisión los contradice, gana el principio.
-- Usar siempre los tokens de `theme.ts`; ningún color o tamaño suelto en pantallas.
-- Respetar las medidas de botones del §1; no inventar tamaños nuevos.
-- Las pantallas leen y escriben **solo a través de los repositorios**; nada de datos escritos a mano en los componentes.
+- Usar siempre los tokens de `theme.ts` (colores, tipografía, espaciado, duraciones); nada suelto en pantallas.
+- Respetar las medidas de botones y de texto del §1; no inventar tamaños nuevos.
+- Todo elemento tocable usa los estados del §3, y toda animación respeta "reducir movimiento".
+- Las pantallas leen y escriben **solo a través de los repositorios**; nada de datos escritos a mano en componentes.
 - Todo funciona sin internet.
 - Textos de interfaz en **español**, nombres de código en inglés.
-- Si una pantalla no está en este documento, replicar los patrones existentes (`ListRow`, `PrimaryButton`, `SegmentedControl`) en lugar de inventar componentes nuevos.
+- Si una pantalla no está en este documento, replicar los patrones existentes (`Card`, `ListGroup`, `PrimaryButton`, `SegmentedControl`) en lugar de inventar componentes nuevos.
 - Verificar con `tsc` y, cuando sea posible, abrir la app en un emulador o dispositivo y reportar lo que realmente se vio.

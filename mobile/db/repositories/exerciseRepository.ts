@@ -1,4 +1,4 @@
-import type { SQLiteDatabase } from 'expo-sqlite';
+﻿import type { SQLiteDatabase } from 'expo-sqlite';
 import type { Exercise } from '../types';
 import { createClientId, nowIso } from './ids';
 
@@ -12,7 +12,32 @@ function mapExercise(row: ExerciseRow): Exercise {
 
 export async function listExercises(database: SQLiteDatabase): Promise<Exercise[]> {
   const rows = await database.getAllAsync<ExerciseRow>(
-    'SELECT * FROM "Exercise" ORDER BY muscleGroup, name',
+    'SELECT * FROM "Exercise" ORDER BY zone, muscle, name',
+  );
+  return rows.map(mapExercise);
+}
+
+export async function listExercisesByZone(
+  database: SQLiteDatabase,
+  zone: string,
+): Promise<Exercise[]> {
+  const rows = await database.getAllAsync<ExerciseRow>(
+    'SELECT * FROM "Exercise" WHERE zone = ? ORDER BY muscle, name',
+    zone,
+  );
+  return rows.map(mapExercise);
+}
+
+export async function searchExercisesByName(
+  database: SQLiteDatabase,
+  query: string,
+): Promise<Exercise[]> {
+  const normalized = `%${query.trim()}%`;
+  const rows = await database.getAllAsync<ExerciseRow>(
+    `SELECT * FROM "Exercise"
+     WHERE name LIKE ? COLLATE NOCASE
+     ORDER BY zone, muscle, name`,
+    normalized,
   );
   return rows.map(mapExercise);
 }
@@ -30,21 +55,27 @@ export async function getExercise(
 
 export async function createExercise(
   database: SQLiteDatabase,
-  input: { name: string; muscleGroup: string; ownerId?: string | null },
+  input: { name: string; zone: string; muscle: string; muscleGroup?: string; ownerId?: string | null },
 ): Promise<Exercise> {
+  const zone = input.zone.trim();
+  const muscle = input.muscle.trim();
   const exercise: Exercise = {
     id: createClientId(),
     name: input.name.trim(),
-    muscleGroup: input.muscleGroup.trim(),
+    zone,
+    muscle,
+    muscleGroup: (input.muscleGroup ?? muscle).trim(),
     isCustom: true,
     ownerId: input.ownerId ?? null,
     updatedAt: nowIso(),
   };
   await database.runAsync(
-    `INSERT INTO "Exercise" (id, name, muscleGroup, isCustom, ownerId, updatedAt)
-     VALUES (?, ?, ?, 1, ?, ?)`,
+    `INSERT INTO "Exercise" (id, name, zone, muscle, muscleGroup, isCustom, ownerId, updatedAt)
+     VALUES (?, ?, ?, ?, ?, 1, ?, ?)`,
     exercise.id,
     exercise.name,
+    exercise.zone,
+    exercise.muscle,
     exercise.muscleGroup,
     exercise.ownerId,
     exercise.updatedAt,
@@ -54,13 +85,15 @@ export async function createExercise(
 
 export async function updateExercise(
   database: SQLiteDatabase,
-  input: Pick<Exercise, 'id' | 'name' | 'muscleGroup'>,
+  input: Pick<Exercise, 'id' | 'name' | 'zone' | 'muscle' | 'muscleGroup'>,
 ): Promise<void> {
   await database.runAsync(
     `UPDATE "Exercise"
-     SET name = ?, muscleGroup = ?, updatedAt = ?
+     SET name = ?, zone = ?, muscle = ?, muscleGroup = ?, updatedAt = ?
      WHERE id = ? AND isCustom = 1`,
     input.name.trim(),
+    input.zone.trim(),
+    input.muscle.trim(),
     input.muscleGroup.trim(),
     nowIso(),
     input.id,

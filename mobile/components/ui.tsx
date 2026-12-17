@@ -1,9 +1,8 @@
-import { useRouter } from 'expo-router';
+﻿import { useRouter } from 'expo-router';
 import type { PropsWithChildren, ReactNode } from 'react';
 import {
   ActivityIndicator,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,6 +10,14 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Feather } from '@expo/vector-icons';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { theme } from './theme';
 
 interface AppScreenProps extends PropsWithChildren {
@@ -18,20 +25,36 @@ interface AppScreenProps extends PropsWithChildren {
   contentStyle?: StyleProp<ViewStyle>;
 }
 
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
 export function AppScreen({ children, scroll = true, contentStyle }: AppScreenProps) {
+  const insets = useSafeAreaInsets();
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <View style={styles.safeArea}>
       {scroll ? (
         <ScrollView
-          contentContainerStyle={[styles.content, contentStyle]}
+          contentContainerStyle={[
+            styles.content,
+            { paddingTop: insets.top + theme.spacing.md },
+            contentStyle,
+          ]}
           keyboardShouldPersistTaps="handled"
         >
           {children}
         </ScrollView>
       ) : (
-        <View style={[styles.content, styles.fill, contentStyle]}>{children}</View>
+        <View
+          style={[
+            styles.content,
+            styles.fill,
+            { paddingTop: insets.top + theme.spacing.md },
+            contentStyle,
+          ]}
+        >
+          {children}
+        </View>
       )}
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -54,24 +77,44 @@ export function ActionButton({
   secondary = false,
   compact = false,
 }: ActionButtonProps) {
+  const reduceMotion = useReducedMotion();
+  const scale = useSharedValue(1);
+  const enabledValue = useSharedValue(disabled ? 0 : 1);
+
+  enabledValue.value = withTiming(disabled ? 0 : 1, {
+    duration: reduceMotion ? 0 : theme.motion.fadeDuration,
+  });
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+    opacity: secondary ? 1 : 0.4 + enabledValue.value * 0.6,
+  }));
+
   return (
-    <Pressable
+    <AnimatedPressable
       accessibilityRole="button"
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [
+      onPressIn={() => {
+        if (disabled) return;
+        scale.value = withTiming(reduceMotion ? 1 : theme.motion.pressScale, {
+          duration: theme.motion.pressDuration,
+        });
+      }}
+      onPressOut={() => {
+        scale.value = withTiming(1, { duration: theme.motion.pressDuration });
+      }}
+      style={[
         styles.button,
         secondary && styles.secondaryButton,
         compact && styles.compactButton,
-        disabled && styles.disabledButton,
-        pressed && !disabled && styles.pressedButton,
+        secondary && disabled && styles.secondaryDisabled,
+        animatedStyle,
       ]}
     >
-      <Text style={[styles.buttonText, secondary && styles.secondaryButtonText]}>
-        {label}
-      </Text>
-    </Pressable>
+      <Text style={[styles.buttonText, secondary && styles.secondaryButtonText]}>{label}</Text>
+    </AnimatedPressable>
   );
 }
 
@@ -93,36 +136,90 @@ export function PageTitle({
   );
 }
 
-export function BottomNavigation({ active }: { active: 'routines' | 'training' }) {
+type TabKey = 'routines' | 'training';
+
+const TAB_ITEMS: Array<{
+  key: TabKey;
+  label: string;
+  route: '/' | '/history';
+  icon: React.ComponentProps<typeof Feather>['name'];
+}> = [
+  { key: 'routines', label: 'Rutinas', route: '/', icon: 'list' },
+  { key: 'training', label: 'Entrenamiento', route: '/history', icon: 'activity' },
+];
+
+export function BottomNavigation({ active }: { active: TabKey }) {
   const router = useRouter();
-  const items: { label: string; route: '/' | '/history'; key: 'routines' | 'training' }[] = [
-    { label: 'Rutinas', route: '/', key: 'routines' },
-    { label: 'Entrenamiento', route: '/history', key: 'training' },
-  ];
+  const insets = useSafeAreaInsets();
+  const reduceMotion = useReducedMotion();
 
   return (
-    <View style={styles.bottomNav}>
-      {items.map((item) => (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ selected: active === item.key }}
-          key={item.key}
-          onPress={() => router.navigate(item.route)}
-          style={[styles.navItem, active === item.key && styles.navItemActive]}
-        >
-          <Text style={[styles.navText, active === item.key && styles.navTextActive]}>
-            {item.label}
-          </Text>
-        </Pressable>
-      ))}
+    <View style={[styles.bottomNav, { paddingBottom: Math.max(insets.bottom, theme.spacing.xs) }]}>
+      {TAB_ITEMS.map((item) => {
+        const isActive = active === item.key;
+        const color = isActive ? theme.colors.accent : 'rgba(242, 242, 242, 0.65)';
+        return (
+          <TabButton
+            key={item.key}
+            label={item.label}
+            icon={item.icon}
+            color={color}
+            active={isActive}
+            reduceMotion={Boolean(reduceMotion)}
+            onPress={() => router.navigate(item.route)}
+          />
+        );
+      })}
     </View>
   );
 }
 
-export function LoadingState({ label = 'Cargando…' }: { label?: string }) {
+function TabButton({
+  label,
+  icon,
+  color,
+  active,
+  reduceMotion,
+  onPress,
+}: {
+  label: string;
+  icon: React.ComponentProps<typeof Feather>['name'];
+  color: string;
+  active: boolean;
+  reduceMotion: boolean;
+  onPress: () => void;
+}) {
+  const scale = useSharedValue(1);
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  return (
+    <AnimatedPressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      onPress={onPress}
+      onPressIn={() => {
+        scale.value = withTiming(reduceMotion ? 1 : theme.motion.pressScale, {
+          duration: theme.motion.pressDuration,
+        });
+      }}
+      onPressOut={() => {
+        scale.value = withTiming(1, { duration: theme.motion.pressDuration });
+      }}
+      style={[styles.navItem, animatedStyle]}
+    >
+      <Feather name={icon} size={26} color={color} />
+      <Text style={[styles.navText, { color }]}>{label}</Text>
+      <View style={[styles.navIndicator, active && styles.navIndicatorActive]} />
+    </AnimatedPressable>
+  );
+}
+
+export function LoadingState({ label = 'Cargando...' }: { label?: string }) {
   return (
     <View style={styles.centerState}>
-      <ActivityIndicator color={theme.colors.accentDark} />
+      <ActivityIndicator color={theme.colors.accent} />
       <Text style={styles.subtitle}>{label}</Text>
     </View>
   );
@@ -138,14 +235,11 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <Card style={styles.emptyCard}>
-      <View style={styles.emptyMark}>
-        <Text style={styles.emptyMarkText}>+</Text>
-      </View>
-      <Text style={styles.cardTitle}>{title}</Text>
+    <View style={styles.emptyState}>
+      <Text style={styles.emptyTitle}>{title}</Text>
       <Text style={styles.subtitle}>{message}</Text>
       {action}
-    </Card>
+    </View>
   );
 }
 
@@ -157,7 +251,6 @@ const styles = StyleSheet.create({
   content: {
     flexGrow: 1,
     paddingHorizontal: theme.spacing.page,
-    paddingTop: theme.spacing.md,
     paddingBottom: theme.spacing.lg,
   },
   fill: {
@@ -165,41 +258,43 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: theme.colors.surface,
-    borderColor: theme.colors.border,
-    borderRadius: theme.radius.medium,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: theme.colors.borderSubtle,
+    borderRadius: theme.radius.card,
+    borderWidth: 1,
     padding: theme.spacing.md,
   },
   button: {
     alignItems: 'center',
+    alignSelf: 'stretch',
     backgroundColor: theme.colors.accent,
     borderRadius: theme.radius.button,
     justifyContent: 'center',
-    minHeight: theme.spacing.button,
+    minHeight: 56,
     paddingHorizontal: theme.spacing.lg,
   },
   secondaryButton: {
+    alignSelf: 'stretch',
     backgroundColor: 'transparent',
     borderColor: theme.colors.border,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
+    minHeight: 52,
   },
   compactButton: {
-    minHeight: theme.spacing.touch,
+    alignSelf: 'flex-start',
+    minHeight: 44,
     paddingHorizontal: theme.spacing.md,
   },
-  disabledButton: {
-    opacity: 0.45,
-  },
-  pressedButton: {
-    opacity: 0.76,
+  secondaryDisabled: {
+    opacity: 0.4,
   },
   buttonText: {
     color: theme.colors.ink,
+    fontFamily: theme.fontFamily.semibold,
     fontSize: theme.typography.body,
-    fontWeight: '600',
   },
   secondaryButtonText: {
     color: theme.colors.ink,
+    fontFamily: theme.fontFamily.semibold,
   },
   pageTitle: {
     gap: theme.spacing.xs,
@@ -207,51 +302,54 @@ const styles = StyleSheet.create({
     marginTop: theme.spacing.xs,
   },
   eyebrow: {
-    color: theme.colors.accentDark,
+    color: theme.colors.muted,
+    fontFamily: theme.fontFamily.medium,
     fontSize: theme.typography.status,
-    fontWeight: '800',
     letterSpacing: 1.5,
     textTransform: 'uppercase',
   },
   title: {
     color: theme.colors.ink,
+    fontFamily: theme.fontFamily.bold,
     fontSize: theme.typography.screenTitle,
-    fontWeight: '700',
-    letterSpacing: -0.4,
+    lineHeight: 38,
   },
   subtitle: {
     color: theme.colors.muted,
+    fontFamily: theme.fontFamily.regular,
     fontSize: theme.typography.secondary,
     lineHeight: theme.typography.secondaryLineHeight,
   },
   bottomNav: {
-    backgroundColor: theme.colors.surface,
-    borderTopColor: theme.colors.border,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    backgroundColor: theme.colors.background,
+    borderTopColor: theme.colors.borderSubtle,
+    borderTopWidth: 1,
     flexDirection: 'row',
-    gap: theme.spacing.xs,
-    paddingBottom: theme.spacing.xs,
+    minHeight: theme.dimensions.tabBarHeight,
     paddingHorizontal: theme.spacing.page,
     paddingTop: theme.spacing.xs,
   },
   navItem: {
     alignItems: 'center',
-    borderRadius: theme.radius.small,
     flex: 1,
+    gap: 4,
     justifyContent: 'center',
-    minHeight: theme.spacing.touch,
-  },
-  navItemActive: {
-    backgroundColor: theme.colors.dark,
+    minHeight: 56,
+    paddingVertical: theme.spacing.xs,
   },
   navText: {
-    color: theme.colors.muted,
+    fontFamily: theme.fontFamily.medium,
     fontSize: theme.typography.caption,
-    fontWeight: '500',
   },
-  navTextActive: {
-    color: theme.colors.accent,
-    fontWeight: '600',
+  navIndicator: {
+    borderRadius: theme.radius.pill,
+    height: 3,
+    marginTop: 2,
+    width: 18,
+    backgroundColor: 'transparent',
+  },
+  navIndicatorActive: {
+    backgroundColor: theme.colors.accent,
   },
   centerState: {
     alignItems: 'center',
@@ -259,28 +357,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     minHeight: theme.dimensions.emptyStateMinHeight,
   },
-  emptyCard: {
+  emptyState: {
     alignItems: 'flex-start',
     gap: theme.spacing.sm,
     paddingVertical: theme.spacing.lg,
   },
-  emptyMark: {
-    alignItems: 'center',
-    backgroundColor: theme.colors.accent,
-    borderRadius: theme.radius.pill,
-    height: theme.dimensions.emptyMark,
-    justifyContent: 'center',
-    width: theme.dimensions.emptyMark,
-  },
-  emptyMarkText: {
+  emptyTitle: {
     color: theme.colors.ink,
-    fontSize: theme.typography.emptyMark,
-    fontWeight: '500',
-    marginTop: -theme.spacing.xxs / 2,
-  },
-  cardTitle: {
-    color: theme.colors.ink,
-    fontSize: theme.typography.cardTitle,
-    fontWeight: '800',
+    fontFamily: theme.fontFamily.semibold,
+    fontSize: theme.typography.sectionTitle,
   },
 });
